@@ -1,2 +1,0 @@
-# digit.ai
-desktop companion
