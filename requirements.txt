@@ -1,0 +1,12 @@
+PyQt6
+pillow
+ollama
+chromadb
+pyautogui
+RealtimeTTS
+SpeechRecognition
+pyaudio
+pynput
+psutil
+GPUtil
+py-cpuinfo
