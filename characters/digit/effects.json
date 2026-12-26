@@ -1,0 +1,111 @@
+{
+    "body": {
+        "title": "Original",
+        "about": "Small, quick, and the first one.",
+        "words": ["first", "normal", "old", "usual", "small", "classic", "standard", "default"]
+    },
+    "colors": {
+        "parts": {
+            "light": {"title": "White parts", "normal": "#e2e4e9", "rows": [0]},
+            "dark": {"title": "Black parts", "normal": "#32353b", "rows": [1, 2]},
+            "energy": {"title": "Face and energy", "normal": "#63ecff", "rows": [3]}
+        },
+        "palette": {"material": "Body", "rows": 8},
+        "face": "Face",
+        "sparks": "Energy"
+    },
+    "number": {
+        "file": "number.glb",
+        "material": "Body",
+        "uv": [0.98, 0.4375],
+        "bone": "chest"
+    },
+    "jets": {
+        "length": 0.3,
+        "width": 0.1,
+        "colors": ["#ffffff", "#63ecff", "#2b7bff"]
+    },
+    "scorch": {
+        "seconds": 7,
+        "feet": 0.08,
+        "glow": "#ff8a2b"
+    },
+    "blast": {
+        "reach": 0.62,
+        "width": 0.6,
+        "singe": 0.9
+    },
+    "portal": {
+        "height": 1.12,
+        "width": 0.42,
+        "front": 0.72,
+        "colors": ["#ffffff", "#63ecff", "#2b7bff"]
+    },
+    "hover": {
+        "height": 0.24,
+        "seconds": [5, 9]
+    },
+    "power": {
+        "standby": [0.1, 0.5]
+    },
+    "scan": {
+        "length": 0.55,
+        "up": 0.13,
+        "color": "#63ecff"
+    },
+    "mischief": {
+        "tricks": ["carry", "tower", "cube", "juggle", "orbit", "graffiti", "crack", "slice", "shoot", "carve"],
+        "colors": ["#ffffff", "#63ecff", "#2b7bff"]
+    },
+    "weapons": {
+        "blade": 0.34,
+        "color": "#63ecff"
+    },
+    "cloak": {
+        "outline": 0.3,
+        "color": "#dffaff"
+    },
+    "dance": {
+        "bop": {"beats": 8, "energy": 0.1},
+        "armwave": {"beats": 8, "energy": 0.25},
+        "robot": {"beats": 8, "energy": 0.45},
+        "dance": {"beats": 8, "energy": 0.5},
+        "shuffle": {"beats": 8, "energy": 0.55},
+        "disco": {"beats": 8, "energy": 0.65},
+        "pogo": {"beats": 4, "energy": 0.85},
+        "headbang": {"beats": 4, "energy": 0.95}
+    },
+    "battle": {
+        "portals": 3
+    },
+    "lamp": {
+        "color": "#ffd48a",
+        "bone": "chest",
+        "at": [0, 0.6, 0.13],
+        "size": 0.3
+    },
+    "movies": {
+        "giant": {"rise": "posefly", "pose": "posehero"},
+        "ironman": {"rise": "posefly", "landing": "herolanding", "blast": "repulsor", "pose": "posehero"},
+        "suit": true,
+        "delorean": true,
+        "terminator": true,
+        "hal": true,
+        "beeps": true,
+        "matrix": true,
+        "marvin": true,
+        "plant": true,
+        "eyes": "#ff0a0a",
+        "code": "#2fff6a"
+    },
+    "poses": {
+        "peace": {"animation": "posepeace", "frame": 1.3, "face": "excited"},
+        "hero": {"animation": "posehero", "frame": 1.3, "turn": 0.25},
+        "blade": {"animation": "poseblade", "frame": 1.45, "blade": true, "turn": -0.2},
+        "cannon": {"animation": "posecannon", "frame": 1.35, "cannon": [0.8, 0.95], "turn": 0.45},
+        "fly": {"animation": "posefly", "frame": 1.45, "face": "excited", "jets": true, "turn": -0.3},
+        "portal": {"animation": "poseportal", "face": "excited", "portal": true},
+        "all": {"animation": "poseall", "blade": true, "cannon": [0.9, 0.55], "jets": true, "portal": true, "face": "excited"}
+    },
+    "moves": ["hover", "fly", "teleport", "headspin", "dance", "sit"]
+}

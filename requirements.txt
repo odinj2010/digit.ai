@@ -1,10 +1,19 @@
 PyQt6
+PyQt6-WebEngine
 pillow
 ollama
 chromadb
+# chromadb 1.5.9 breaks with tokenizers 1.0 (every chat reply fails)
+tokenizers<1
 pyautogui
 RealtimeTTS
 SpeechRecognition
+faster-whisper
+sherpa-onnx
+chess
+pypdf
+tinytag
+onnxruntime
 pyaudio
 pynput
 psutil

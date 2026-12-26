@@ -1,0 +1,14 @@
+Digit's robot character
+Copyright (c) 2025 NfgOdin
+
+This covers the robot in this folder: digit.vrm, number.glb, preview.png, and the files in animations and sounds.
+It isn't under the MIT license of Digit's code.
+
+You may use and share these files as part of Digit, including in changed versions of Digit, as long as this text
+stays with them. You may not use them, or characters made from them, in other projects, or sell them on their own,
+without permission from the owner.
+
+digit.vrm says inside that it may not be shared or changed. This text is the permission to share it with Digit,
+and to change its colors and number in Digit.
+
+The robot comes as it is, without any warranty.

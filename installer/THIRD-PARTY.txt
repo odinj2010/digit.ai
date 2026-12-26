@@ -1,0 +1,37 @@
+Digit is free software under the MIT license (see LICENSE). This installer also carries work by others, each under
+its own license. Digit's own source code is in this folder, in digit and assets\web-src. Its robot characters have
+their own terms, in characters\digit\LICENSE.txt and characters\tank\LICENSE.txt.
+
+Python 3.13            PSF License            https://www.python.org (python\LICENSE.txt)
+PyQt6, PyQt6-WebEngine GPL v3                 https://www.riverbankcomputing.com/software/pyqt
+Qt 6                   LGPL v3 / GPL          https://www.qt.io (source: https://download.qt.io)
+Piper                  MIT                    https://github.com/rhasspy/piper
+eSpeak NG (in Piper)   GPL v3                 https://github.com/espeak-ng/espeak-ng
+Voice "bryce"          public domain          https://huggingface.co/rhasspy/piper-voices (en_US/bryce)
+Voice "kristin"        public domain          https://huggingface.co/rhasspy/piper-voices (en_US/kristin)
+Whisper base.en        MIT                    https://huggingface.co/Systran/faster-whisper-base.en
+Wake word model        Apache 2.0             https://github.com/k2-fsa/sherpa-onnx (kws-zipformer-gigaspeech-3.3M)
+sherpa-onnx            Apache 2.0             https://github.com/k2-fsa/sherpa-onnx
+Maia-3 (chess brain)   AGPL v3                https://github.com/CSSLab/maia3 (as ONNX: https://huggingface.co/bqrio/maia3-onnx)
+chess (rules, pieces)  GPL v3 or later        https://github.com/niklasf/python-chess
+faster-whisper         MIT                    https://github.com/SYSTRAN/faster-whisper
+FFmpeg, x264, x265     GPL v2 or later        in PyAV: https://github.com/PyAV-Org/PyAV, https://ffmpeg.org
+Three.js, three-vrm    MIT                    https://threejs.org, https://github.com/pixiv/three-vrm
+Pyodide (playground)   MPL 2.0                https://github.com/pyodide/pyodide (assets\python\LICENSE.txt)
+NLTK data "punkt"      see its README         https://www.nltk.org/nltk_data
+Visual C++ runtime     Microsoft              https://visualstudio.microsoft.com/license-terms
+
+The other Python packages are in python\Lib\site-packages. The license of each is in its .dist-info folder.
+Because PyQt6 is under the GPL v3, this installer as a whole may be shared under the terms of the GPL v3:
+https://www.gnu.org/licenses/gpl-3.0.html
+The chess brain in models\chess stays under the AGPL v3: https://www.gnu.org/licenses/agpl-3.0.html
+
+Desktop Quest, the game in Digit:
+This work includes material from the System Reference Document 5.2.1 (“SRD 5.2.1”) by Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2.1 is licensed under the Creative Commons Attribution 4.0 International License, available at https://creativecommons.org/licenses/by/4.0/legalcode.
+The material was shortened, reworded and fitted to this game.
+
+Downloaded on the first start, and not part of this installer:
+Ollama                 MIT                    https://ollama.com
+Bonsai 2 4B            Apache 2.0             https://ollama.com/library/bonsai-2
+Qwen3-VL 2B Instruct   Apache 2.0             https://ollama.com/library/qwen3-vl (instead of Bonsai, without a graphics chip)
+all-MiniLM-L6-v2       Apache 2.0             https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2

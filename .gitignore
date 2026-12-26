@@ -1,0 +1,13 @@
+# Digit's memories and settings
+/data/*
+!/data/README.md
+# Downloaded, see README.md
+/models/*/*
+!/models/*/README.md
+/piper.zip
+/.venv/
+/installer/*.exe
+__pycache__/
+node_modules/
+# Windows' mark on downloaded files
+*Zone.Identifier

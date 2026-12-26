@@ -1,0 +1,14 @@
+{
+  "private": true,
+  "scripts": {
+    "build": "esbuild viewer.js --bundle --minify --format=iife --legal-comments=eof --outfile=../web/viewer.js"
+  },
+  "dependencies": {
+    "@pixiv/three-vrm": "3.7.0",
+    "@pixiv/three-vrm-animation": "3.7.0",
+    "three": "0.188.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}

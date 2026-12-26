@@ -1,0 +1,8 @@
+* text=auto eol=lf
+*.vrm binary
+*.vrma binary
+*.glb binary
+*.wav binary
+*.png binary
+*.ico binary
+assets/web/viewer.js linguist-generated -diff
