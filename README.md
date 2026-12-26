@@ -1,13 +1,13 @@
-# Digit 🤖
+# Digit
 > *A little robot with a mind of its own, living on your desktop*
 
 Digit walks along your taskbar, flies between your screens, talks with you and remembers what you like. It can look at your screen, open your apps, keep your to-do list, play chess, and get bored. Its brain is an AI model that runs on your own computer.
 
 ![Digit in seven poses: waving, with its blade, flying and stepping through a portal](docs/pictures/poses.jpg)
 
-*Born on Christmas Day 2026.* 🎄
+*Born on Christmas Day 2026.*
 
-## ✨ Highlights
+## Highlights
 
 *   **A real companion:** it has moods, gets tired, and decides for itself where to go and what to do.
 *   **It learns:** it remembers what you tell it, and you can see, correct and delete everything it knows.
@@ -23,7 +23,7 @@ Digit walks along your taskbar, flies between your screens, talks with you and r
 | --- | --- |
 | ![Digit in its lair, with a desk, a shelf and its charging dock](docs/pictures/lair.jpg) | ![The desktop as a landscape, with icons as houses](docs/pictures/desktop-quest.jpg) |
 
-## 🛠️ Installation
+## Installation
 
 ### Windows
 
@@ -37,7 +37,7 @@ If the [Releases page](https://github.com/NfgOdin/digit.ai/releases) has a `Digi
 
 Follow [the steps for running Digit from its source code](docs/install-from-source.md). On Linux, some features are missing, such as playing with your icons.
 
-## 🚀 First things to say
+## First things to say
 
 *   "Hi, my name is ..."
 *   "What can you do?"
@@ -55,18 +55,18 @@ Follow [the steps for running Digit from its source code](docs/install-from-sour
 
 Everything can be adjusted: see [settings and characters](docs/settings-and-characters.md).
 
-## 🔒 Privacy
+## Privacy
 
 *   Digit thinks, listens and speaks on your computer. Its memories, chats and settings stay in its `data` folder there.
 *   It goes online only for things you ask for or turn on, such as looking something up, the weather or updates. Its first start also downloads some parts that it needs.
 *   Asking a smarter AI online (Google Gemini) is off until you add your own key, and sends only that one question.
 *   It moves files, shuts down the computer and the like only after telling you what it will do and hearing your yes.
 
-## 🏗️ For developers
+## For developers
 
 The code is in `digit`, the characters are in `characters`, and what you download is in `models`. [GEMINI.md](GEMINI.md) explains how everything works inside. Found a problem? [Open an issue](https://github.com/NfgOdin/digit.ai/issues).
 
-## 📄 License and credits
+## License and credits
 
 *   **Digit's code** is under the [MIT license](LICENSE).
 *   **Desktop Quest:** This work includes material from the System Reference Document 5.2.1 (“SRD 5.2.1”) by Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2.1 is licensed under the Creative Commons Attribution 4.0 International License, available at https://creativecommons.org/licenses/by/4.0/legalcode. The material was shortened, reworded and fitted to this game.
@@ -75,4 +75,4 @@ The code is in `digit`, the characters are in `characters`, and what you downloa
 *   **Movie moments** are a fan's nod to famous films. Digit has no connection to their makers.
 
 ---
-*Powered by PyQt6, Ollama, and Coffee. ☕*
+*Powered by PyQt6, Ollama, and Coffee.*
