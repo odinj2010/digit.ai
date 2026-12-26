@@ -7,6 +7,7 @@
 /piper.zip
 /.venv/
 /installer/*.exe
+/installer/test/
 __pycache__/
 node_modules/
 # Windows' mark on downloaded files

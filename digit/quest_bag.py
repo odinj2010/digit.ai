@@ -38,8 +38,10 @@ def draw_item(painter, item, clock=0.0):
     b = beasts.Brush(painter, clock, 0)
     if isinstance(item, str): return {"potions": potion, "batteries": battery, "torches": torch, "lantern": lantern}[item](b)
     color, name = color_of(item), item["name"].lower()
+    own = srd.ITEMS.get(item["name"], {}).get("picture") if item.get("magic") else ""
+    if own: return art.draw_picture(painter, own, clock)
     if item.get("magic"): art.glow(painter, 0, 0, 0.95, color, 0.45 + 0.1 * math.sin(clock * 2))
-    picture = next((picture for words, picture in LOOKS.items() if any(word in name for word in words.split())), None) or {"weapon": sword, "armor": vest, "off": shield, "head": helmet}.get(item["slot"], ring)
+    picture = next((picture for words, picture in LOOKS.items() if any(word in name for word in words.split())), None) or {"weapon": sword, "armor": vest, "off": shield, "head": helmet, "story": pearl}.get(item["slot"], ring)
     picture(b, color)
 
 
@@ -418,6 +420,7 @@ class BagPage:
     def draw_about(self, painter, item, inner, y):
         """A piece of gear: who can wear it, and what it changes."""
         game, x, wide = self.game, inner.x(), inner.width()
+        if item["slot"] == "story": return self.title(painter, inner, y, item["name"], gear.special_of(item) or "It must be good for something.")
         y = self.title(painter, inner, y, item["name"], rules.describe_item(item)[len(item["name"]) + 2:-1] + f". Worth {item['price'] // 2} gold.", edge_of(item).lighter(115))
         for member in game.party:
             problem = gear.why_not(member, item)
@@ -472,13 +475,13 @@ class BagPage:
                 self.words(painter, QRectF(x - 24, box.bottom() + 2, size + 48, 18), names[slot], 12, SOFT, Qt.AlignmentFlag.AlignHCenter)
         tall = 3 * (size + gap)
         self.at(painter, QPointF(middle, area.y() + tall * 0.42), min(170, left.width() - 2 * size - 70))
-        art.draw_hero(painter, self.kind_of(member), self.clock, self.digit_colors if member.id == "digit" else None, species=member.species)
+        self.draw_member(painter, member, self.clock)
         painter.restore()
         self.words(painter, QRectF(left.x(), area.y() + tall * 0.8, left.width(), 20), member.class_name, 13, TEXT, Qt.AlignmentFlag.AlignHCenter, bold=True)
         self.words(painter, QRectF(left.x(), area.y() + tall * 0.8 + 18, left.width(), 18), f"level {member.level}", 12, SOFT, Qt.AlignmentFlag.AlignHCenter)
         # What is in the bag for this hero
         right = QRectF(left.right() + 18, area.y(), area.right() - left.right() - 18, area.height())
-        fitting = sorted(game.pack, key=lambda i: (bool(gear.why_not(member, i)), list(gear.SLOTS).index(i["slot"]), -i["price"]))
+        fitting = sorted((i for i in game.pack if i["slot"] in gear.SLOTS), key=lambda i: (bool(gear.why_not(member, i)), list(gear.SLOTS).index(i["slot"]), -i["price"]))
         self.words(painter, QRectF(right.x(), right.y() - 2, right.width() - 160, 20), "In your bag. Click it, or drag it onto a slot", 13, SOFT)
         self.button(painter, QRectF(right.right() - 150, right.y() - 8, 150, 30), "Wear the best", lambda: self.wear_best(member), not self.fight and any(gear.is_better(member, i) for i in game.pack), size=12.5)
         over = self.grid_of(painter, QRectF(right.x(), right.y() + 30, right.width(), right.height() * 0.5), [(i, "item", i, 0, bool(gear.why_not(member, i))) for i in fitting])

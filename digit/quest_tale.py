@@ -7,6 +7,7 @@ import quest_chapter as chapter
 import quest_land as land
 import quest_rules as rules # Which imports this file first, so its names are only used once everything is there
 import quest_story as story
+import quest_teller as teller
 
 INN = land.INN
 ROOM = ["##############", # The inn from the inside
@@ -22,8 +23,8 @@ INN_LAMPS = [[1, 1, 7], [9, 1, 7], [9, 6, 7]]
 EARLY = ("road", "cart", "fight on the road", "trail", "inn", "talk", "dark", "fight in the dark", "tag") # Before the realm opens up
 
 
-class Tale(chapter.Chapter):
-    """The part of Game that tells the story. at: "" (never started), one of EARLY, "dungeon" or "done"."""
+class Tale(chapter.Chapter, teller.Teller):
+    """The part of Game that tells the story. at: "" (never started), one of EARLY, "dungeon", "done", or "own" in a campaign that somebody wrote, see quest_teller.py."""
 
     def new_tale(self):
         self.tale = {"at": "", "picked": {}, "cart": None, "was_offered": False}
@@ -63,6 +64,7 @@ class Tale(chapter.Chapter):
 
     def after_card(self, events):
         """The scene that had to wait for another card."""
+        if self.is_own and not self.card_before: return events + self.own_step()
         if self.card or self.fight or not self.card_before: return events
         self.card, self.card_before = self.card_before, None
         return events + [{"kind": "card"}]
@@ -106,6 +108,7 @@ class Tale(chapter.Chapter):
     def goal(self):
         """(what to do now, the tile it is at or None)"""
         at = self.tale["at"]
+        if self.is_own: return self.own_goal()
         if self.is_told and not self.fight: return self.chapter_goal()
         if self.fight or at not in story.GOALS: return "", None
         if self.dungeon: return (story.GOALS["talk" if at != "dark" else "gone"], KEEPER) if self.dungeon.key == INN else ("", None)
@@ -118,6 +121,7 @@ class Tale(chapter.Chapter):
     def tale_step(self):
         """After each step of the hero."""
         if self.card or self.fight: return []
+        if self.is_own: return self.own_step()
         at, here = self.tale["at"], rules.spot(self.hero)
         if at in ("road", "cart") and (cart := self.cart()) and rules.far(here, cart) <= 1:
             self.tale["at"] = "cart"
@@ -129,6 +133,7 @@ class Tale(chapter.Chapter):
 
     def tale_visit(self, place):
         """At the door of a place. None if the story has nothing to do with it now."""
+        if self.is_own: return self.own_visit(place)
         if self.is_told: return self.chapter_visit(place)
         if place["kind"] != "inn" or not self.is_early: return None
         return self.scene("too early") if self.tale["at"] in ("road", "cart") else self.enter_inn()
@@ -163,6 +168,7 @@ class Tale(chapter.Chapter):
     def tale_fought(self, result):
         """A fight of the story is over. Nobody has to do it twice: a defeat only changes how it goes on."""
         at = self.tale["at"]
+        if self.is_own: return self.own_fought(result)
         if at == "fight on the road":
             self.tale["at"] = "trail"
             if result != "won": self.walkers = []

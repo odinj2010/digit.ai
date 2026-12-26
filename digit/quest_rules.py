@@ -205,6 +205,9 @@ class Beast:
     resists: tuple = () # Half
     immune: tuple = () # None. Also conditions
     traits: tuple = () # See TRAITS in quest_srd.py
+    special: str = "" # Every third turn: slam, breath, summon or none. Empty goes by the monster, see play_boss(). For campaigns
+    special_name: str = ""
+    summons: str = ""
 
 
 BEASTS = {
@@ -381,6 +384,7 @@ class Member:
     dark_eyes: int = 0 # Steps that the Darkvision spell still lasts
     quiet: int = 0 # The same for Pass without Trace
     notes: dict = field(default_factory=dict) # Only in a fight: "saves" {status: [stat, difficulty]}, "images", "blur off"
+    picture: str = "" # Of somebody from a campaign who looks different, see picture_of_who() in quest_teller.py
 
     is_foe = False
 
@@ -521,6 +525,7 @@ class Foe:
     turns: int = 0
     left_by: dict = field(default_factory=dict) # Trace of a combo: the id of who left it
     notes: dict = field(default_factory=dict) # Only in a fight: "saves" {status: [stat, difficulty]}, and what its traits remember
+    calm: bool = False # An animal of a campaign that doesn't fight
 
     is_foe = True
     plays_itself = True
@@ -702,9 +707,10 @@ def kind_of_place(name, is_folder, special, luck):
     return "house"
 
 
-def make_realm(icons, cols, rows, seed, chapter=1, caves=(), land_seed=None):
+def make_realm(icons, cols, rows, seed, chapter=1, caves=(), land_seed=None, own=None):
     """icons: dicts with x, y (tiles), name, is_folder, special ("computer", "bin" or "") and path.
     caves: (name, path) of folders that fill up a desktop with few folders.
+    own: (places, whether other folders are dungeons too, {kind: name}) of a campaign, see places_for() in quest_teller.py.
     land_seed: for the landscape. Without one, it comes from the icons, so the same desktop gives the same land."""
     realm, luck = Realm(cols, rows), random.Random(seed)
     for number, icon in enumerate(icons[:cols * rows // 3]): # Room to walk
@@ -727,8 +733,10 @@ def make_realm(icons, cols, rows, seed, chapter=1, caves=(), land_seed=None):
         name, path = caves.pop(0) if kind == "dungeon" and caves else ("", "")
         realm.add({"key": LAIR if kind == "lair" else f"{number_from(seed, 'extra', name or number):x}", "kind": kind, "name": name, "x": tile[0], "y": tile[1], "icon": None, "path": path})
     titles = story.TITLES
+    if own: titles = settle(realm, luck, *own)
     dungeons = sorted((p for p in realm.places if p["kind"] == "dungeon"), key=lambda p: number_from(seed, "order", p["key"]))
     for number, place in enumerate(dungeons):
+        if "own" in place: continue
         place["danger"] = (chapter - 1) * 4 + 1 + number % 4
         place["title"] = luck.choice(FANCY).format(place["name"]) if place["name"] else names[number % len(names)][0].upper() + names[number % len(names)][1:]
     for place in realm.places:
@@ -737,6 +745,28 @@ def make_realm(icons, cols, rows, seed, chapter=1, caves=(), land_seed=None):
     realm.land_seed = land_seed if land_seed is not None else number_from("land", cols, rows, *sorted(f"{i.get('name', '')} {i['x']} {i['y']}" for i in icons))
     land.shape_land(realm, f"{realm.land_seed} {chapter}")
     return realm
+
+
+def settle(realm, luck, places, usual, names):
+    """The places of a campaign move into what the icons made, and get new ground where there isn't enough. Returns the names of all kinds of places."""
+    for new in places:
+        fitting = [p for p in realm.places if p["kind"] == new["at"] and "own" not in p]
+        if new["at"] in ("inn", "shop") and any(p.get("own") for p in realm.places if p["kind"] == new["at"]) and len(fitting) < 2: fitting = []
+        place = fitting[0] if fitting else None
+        if not place:
+            tile = realm.gap(luck.randrange(realm.cols // 5, realm.cols - 1), luck.randrange(1, realm.rows - 1))
+            others = [p for p in realm.places if "own" not in p and p["kind"] not in ("castle", "lair", "inn", "shop")]
+            if tile:
+                place = {"kind": new["at"], "name": "", "x": tile[0], "y": tile[1], "icon": None, "path": ""}
+                realm.add(place)
+            elif others: place = others[0] # A crowded desktop
+            else: continue
+        place.update(key=new["key"], kind=new["at"], title=new["title"], own=new["id"], danger=0, path="")
+    for place in realm.places:
+        if "own" in place: continue
+        if place["kind"] == "lair": place.update(kind="house", key="bin") # Nobody lives in the Recycle Bin in this story
+        elif place["kind"] == "dungeon" and not usual: place.update(kind="house", path="")
+    return {**story.TITLES, **names}
 
 
 class Dungeon(Ground):
@@ -892,8 +922,9 @@ def dig(cols, rows, luck):
     return ["".join(row) for row in grid], list(rooms.values())
 
 
-def make_dungeon(files, cols, rows, seed, party=1, key="", title="", danger=1, depth=1, is_lair=False):
-    """files: (name, size, is_folder, path) of what is in the folder. Few or none are filled up with made-up ones."""
+def make_dungeon(files, cols, rows, seed, party=1, key="", title="", danger=1, depth=1, is_lair=False, own=((), "")):
+    """files: (name, size, is_folder, path) of what is in the folder. Few or none are filled up with made-up ones.
+    own: (monsters, boss) of a campaign, by the names they have in BEASTS."""
     luck = random.Random(seed)
     dungeon = Dungeon(cols, rows, key, title, danger, depth)
     dungeon.grid, rooms = dig(cols, rows, luck)
@@ -940,10 +971,11 @@ def make_dungeon(files, cols, rows, seed, party=1, key="", title="", danger=1, d
     lords = [name for name in srd.LORDS.get(theme, []) if BEASTS[name].from_danger <= danger]
     def put_one(room):
         """Half of them crawled out of the files. The others live here."""
-        if natives and luck.random() < 0.5: put(luck.choice(natives), "", room)
+        if own[0]: put(luck.choice(own[0]), "", room)
+        elif natives and luck.random() < 0.5: put(luck.choice(natives), "", room)
         else: put_file(room)
     boss_room, quiet = others[-1], luck.choice(others[1:-1]) if len(others) > 3 else None
-    put("collector" if is_lair else luck.choice(lords if lords and luck.random() < 0.5 else BOSSES), "" if is_lair else biggest[0] if biggest else luck.choice(MADE_UP), boss_room, True)
+    put(own[1] or ("collector" if is_lair else luck.choice(lords if lords and luck.random() < 0.5 else BOSSES)), "" if is_lair or own[1] else biggest[0] if biggest else luck.choice(MADE_UP), boss_room, True)
     each = 0.7 + 0.6 * party # Monsters in a room
     for room in others[:-1]:
         if room is quiet: continue
@@ -1708,7 +1740,7 @@ class Fight:
             if goal:
                 self.has_acted = True
                 return [{"kind": "skill", "id": foe.id, "name": "Boo!", "look": "smoke", "tile": spot(goal), "radius": 0}] + self.try_to(goal, "afraid", 3, "WIS", 11 + foe.danger // 2)
-        if foe.is_boss and foe.turns % 3 == 0:
+        if (foe.is_boss or foe.rules.special) and foe.turns % 3 == 0:
             special = self.play_boss(foe, goals[0])
             if special:
                 self.has_acted = True
@@ -1732,13 +1764,19 @@ class Fight:
         return self.move(closer) or self.next_turn()
 
     def play_boss(self, foe, goal):
+        special, name = foe.rules.special, foe.rules.special_name
+        if special == "none": return []
+        if special == "breath": return self.breathe(foe, goal, name)
+        if special == "summon":
+            if len([f for f in self.foes if f.is_up]) >= 5: return []
+            return [{"kind": "skill", "id": foe.id, "name": name or "More!", "look": "summon", "tile": spot(foe), "radius": 1}] + self.join(foe.rules.summons, 2, foe)
         if foe.beast in ("queen", "collector") and len([f for f in self.foes if f.is_up]) < 5:
             return [{"kind": "skill", "id": foe.id, "name": "More!" if foe.beast == "queen" else "Undelete", "look": "summon", "tile": spot(foe), "radius": 1}] + self.join("bug" if foe.beast == "queen" else "spike", 2, foe)
         if foe.beast in ("minotaur", "troll"): return [] # They just hit
         if foe.beast == "dragon": return self.breathe(foe, goal)
         if foe.beast == "ogre" and far(spot(foe), spot(goal)) > 2: return []
         if not self.in_reach(spot(foe), goal, 6): return []
-        name = {"king": "Spike Storm", "glitch": "Static Burst", "ogre": "Ground Slam"}.get(foe.beast, "Trash Avalanche")
+        name = name or {"king": "Spike Storm", "glitch": "Static Burst", "ogre": "Ground Slam", "collector": "Trash Avalanche"}.get(foe.beast, "Heavy Blow")
         dice = f"{2 + foe.danger // 4}d6"
         damage, words = self.dice.throw(dice)
         events = [{"kind": "skill", "id": foe.id, "name": name, "look": "burst", "tile": spot(goal), "radius": 1},
@@ -1747,15 +1785,18 @@ class Fight:
             if member.is_up and far(spot(member), spot(goal)) <= 1: events += self.dodge(member, damage, 11 + foe.danger // 2, foe)
         return events
 
-    def breathe(self, foe, goal):
-        """The dragon's fire, over everyone in front of it."""
-        breath = Skill("Fire Breath", 1, 0, "area", "", reach=5, shape="cone", look="fire")
+    def breathe(self, foe, goal, name=""):
+        """The dragon's fire, over everyone in front of it. In a campaign it can be something else than fire."""
+        harm = foe.rules.harm if foe.rules.special and foe.rules.harm in ("cold", "lightning", "poison", "acid", "radiant", "necrotic", "force") else "fire"
+        name = name or ("Fire Breath" if harm == "fire" else "Breath")
+        breath = Skill(name, 1, 0, "area", "", reach=5, shape="cone", look={"cold": "frost", "lightning": "lightning", "radiant": "light", "poison": "acid", "acid": "acid", "necrotic": "smoke", "force": "spark"}.get(harm, "fire"))
         if not self.in_reach(spot(foe), goal, 5): return []
         damage, words = self.dice.throw(f"{2 + foe.danger // 3}d6")
-        events = [{"kind": "skill", "id": foe.id, "name": breath.name, "look": "fire", "tile": spot(goal), "radius": 0, "tiles": [[x, y] for x in range(self.ground.cols) for y in range(self.ground.rows) if not self.ground.blocks_sight(x, y) and self.in_area(breath, spot(foe), spot(goal), (x, y))]},
-                  {"kind": "log", "text": f"{self.called(foe)} breathes fire: {words} = {damage}."}]
+        doing = "breathes fire" if name == "Fire Breath" else f"uses {name}"
+        events = [{"kind": "skill", "id": foe.id, "name": breath.name, "look": breath.look, "tile": spot(goal), "radius": 0, "tiles": [[x, y] for x in range(self.ground.cols) for y in range(self.ground.rows) if not self.ground.blocks_sight(x, y) and self.in_area(breath, spot(foe), spot(goal), (x, y))]},
+                  {"kind": "log", "text": f"{self.called(foe)} {doing}: {words} = {damage}."}]
         for member in self.members:
-            if member.is_up and self.in_area(breath, spot(foe), spot(goal), spot(member)): events += self.dodge(member, damage, 12 + foe.danger // 2, foe, "fire")
+            if member.is_up and self.in_area(breath, spot(foe), spot(goal), spot(member)): events += self.dodge(member, damage, 12 + foe.danger // 2, foe, harm)
         return events
 
     def play_member(self, unit):
@@ -1798,7 +1839,7 @@ class Fight:
 
     def best_choice(self, unit):
         """(tile to go to, skill or None, target, spot for an area), or None if nothing is in reach."""
-        best, most = None, 0.0
+        best, most = None, -99.0 # Something that helps a little beats doing nothing, or a fight between the last two never ends
         ways, foes = self.reachable(unit), [f for f in self.foes if f.is_up and self.is_seen(f)]
         if not foes: return None # It only hears them
         down = [m for m in self.members if not m.is_up]
@@ -1859,7 +1900,7 @@ class Fight:
                 elif kind == "revive": options += [(25, m, None) for m in down if self.in_reach(tile, m, reach)]
                 elif kind == "buff" and unit.status.get(skill.status, 0) < 1 and len(foes) > 1: options.append((5, None, None))
                 for worth, target, middle in options:
-                    if worth + place - thrift > most: best, most = (tile, skill, target, middle), worth + place - thrift
+                    if worth > 0 and worth + place - thrift > most: best, most = (tile, skill, target, middle), worth + place - thrift
         return best
 
     def save(self):
@@ -1919,6 +1960,7 @@ def make_item(luck, level, kinds, slot=None):
     if magic and luck.random() < (0.6 if slot == "trinket" else 0.3 if slot != "head" else 0.25):
         name = luck.choice(magic)
         item = srd.ITEMS[name]
+        if "made" in item: return {**item["made"]} # Of a campaign
         own = item.get("bonus", 0)
         return {"slot": slot, "for": list(item["users"]), "bonus": max(own, bonus - 1) if own else 0, "name": name, "price": item["price"] + (20 * bonus * bonus if own else 0), "magic": True}
     charm = luck.choice(CHARMS)
@@ -1943,7 +1985,7 @@ def describe_item(item):
     if item.get("magic"):
         own = {"weapon": f"+{item['bonus']} to hit and damage", "armor": f"+{item['bonus']} armor"}.get(item["slot"], "") if item["bonus"] else ""
         users = " or ".join(KINDS[kind].title for kind in item["for"])
-        return f"{item['name']} ({', '.join(part for part in (own, srd.ITEMS.get(item['name'], {}).get('text', ''), users and 'for a ' + users) if part)})"
+        return f"{item['name']} ({', '.join(part for part in (own, srd.ITEMS.get(item['name'], {}).get('text', ''), users and 'for a ' + users) if part)})".replace(" ()", "")
     if item.get("eyes"): return f"{item['name']} (sees {item['eyes']} tiles in the dark)"
     what = ", ".join(f"+{much} {name}" for name, much in item["gives"].items()) if item.get("gives") else {"weapon": f"+{item['bonus']} to hit and damage", "armor": f"+{item['bonus']} armor", "trinket": f"+{item['bonus']} {STATS.get(item.get('stat'), '')}"}[item["slot"]]
     return f"{item['name']} ({what}{', for a ' + ' or '.join(KINDS[kind].title for kind in item['for']) if item['for'] else ''})"
@@ -2067,8 +2109,13 @@ class Game(tale.Tale, gear.Pack):
         """New monsters for a new day."""
         self.walkers = []
         danger = max(1, (self.chapter - 1) * 4 + min(4, (self.hero.level + 1) // 2))
+        if self.is_own: danger = self.own_danger()
         beasts = [name for name, beast in BEASTS.items() if beast.from_danger <= danger and (name in srd.WANDERERS or name in FILES)]
-        for number in range(3 + self.realm.cols * self.realm.rows // 90):
+        for foe in self.own_walkers(f"o{self.day}") if self.is_own and self.campaign else []:
+            if tile := self.away_from_party():
+                foe.x, foe.y = tile
+                self.walkers.append(foe)
+        for number in range(3 + self.realm.cols * self.realm.rows // 90 if not self.is_own or not self.campaign or self.campaign.about.get("usual monsters", True) else 0):
             tile = self.away_from_party()
             if not tile: break
             foe = make_foe("", self.dice.random.choice(beasts), danger, f"w{self.day}-{number}")
@@ -2178,7 +2225,8 @@ class Game(tale.Tale, gear.Pack):
     def step(self, x, y):
         """The first hero goes one tile, and the others follow."""
         if self.fight or self.card or far(spot(self.hero), (x, y)) != 1: return []
-        if any(spot(f) == (x, y) and f.is_up for f in self.foes): return self.meet() or self.touch(x, y)
+        other = next((f for f in self.foes if spot(f) == (x, y) and f.is_up), None)
+        if other: return self.pet(other) if other.calm else self.meet() or self.touch(x, y)
         if not self.ground.is_floor(x, y): return self.touch(x, y)
         before, events = spot(self.hero), []
         self.hero.x, self.hero.y = x, y
@@ -2239,7 +2287,7 @@ class Game(tale.Tale, gear.Pack):
             if self.dice.random.random() < 0.5: continue
             ways = [(foe.x + dx, foe.y + dy) for dx, dy in DIRECTIONS if self.realm.is_floor(foe.x + dx, foe.y + dy) and (foe.x + dx, foe.y + dy) not in taken]
             if not ways: continue
-            hunts = far(spot(foe), spot(self.hero)) <= 4
+            hunts = far(spot(foe), spot(self.hero)) <= 4 and not foe.calm
             goal = min(ways, key=lambda t: math.hypot(t[0] - self.hero.x, t[1] - self.hero.y)) if hunts else self.dice.random.choice(ways)
             taken.discard(spot(foe))
             foe.x, foe.y = goal
@@ -2253,10 +2301,10 @@ class Game(tale.Tale, gear.Pack):
         up = [m for m in self.party if m.is_up]
         lamp = any(m.light and m.light["kind"] == "lamp" for m in up)
         reach = {m.id: 2 if not self.dungeon else land.IN_THE_DARK if self.ground.is_dark(*spot(m)) else land.LAMP_SEEN if lamp else land.MONSTER_EYES for m in up}
-        close = [f for f in self.foes if f.is_up and any(far(spot(f), spot(m)) <= reach[m.id] and self.ground.sees(spot(m), spot(f)) for m in up)]
+        close = [f for f in self.foes if f.is_up and not f.calm and any(far(spot(f), spot(m)) <= reach[m.id] and self.ground.sees(spot(m), spot(f)) for m in up)]
         if not close: return moved
         # Those next to them come too
-        close += [f for f in self.foes if f.is_up and f not in close and any(far(spot(f), spot(c)) <= 3 and self.ground.sees(spot(f), spot(c)) for c in close)]
+        close += [f for f in self.foes if f.is_up and not f.calm and f not in close and any(far(spot(f), spot(c)) <= 3 and self.ground.sees(spot(f), spot(c)) for c in close)]
         self.fight = Fight(self.ground, self.party, close, self.dice, self.totals, self.shows_names, self.foes)
         in_dark = self.dungeon and all(self.ground.is_dark(*spot(m)) for m in up)
         works, events = self.check("Stealth", self.difficulty(10 if in_dark else 14), "Sneak up in the dark" if in_dark else "Sneak up")
@@ -2307,7 +2355,7 @@ class Game(tale.Tale, gear.Pack):
         events += self.learn(fight.worth)
         boss = next((f for f in fight.loot if f.is_boss), None)
         if boss: events += self.beat_boss(boss)
-        elif self.is_early: pass # The story goes on right away
+        elif self.is_early or self.is_own and self.tale["fight"]: pass # The story goes on right away
         elif self.dice.random.random() < 0.22: events += self.find_item()
         elif self.dice.random.random() < 0.3:
             self.bag["potions"] += 1
@@ -2358,7 +2406,7 @@ class Game(tale.Tale, gear.Pack):
         else:
             self.count("dungeons")
             self.done[dungeon.key] = self.done.get(dungeon.key, 0) + 1
-            if dungeon.key not in self.keys and len(self.keys) < KEYS_NEEDED:
+            if dungeon.key not in self.keys and len(self.keys) < KEYS_NEEDED and not self.is_own:
                 self.keys.append(dungeon.key)
                 events.append({"kind": "key", "count": len(self.keys)})
         return events + self.find_dew(dungeon.danger) + self.find_item(better=1) + self.chapter_cleared(dungeon, boss)
@@ -2454,12 +2502,14 @@ class Game(tale.Tale, gear.Pack):
     def step_on(self, thing):
         kind, dungeon = thing["kind"], self.dungeon
         if kind == "secret": return []
+        told = self.own_thing(thing) if self.is_own and self.campaign else None
+        if told is not None: return told
         if kind == "trap":
             if thing["hidden"]: return self.spring(thing)
             best = self.best_at("Tinkering")
             return self.show("A trap", "You stand right in front of it, and nothing has happened yet. Whoever is best at Tinkering can try to disarm it. If that fails, it goes off.", [(f"Disarm it ({best.name}, needs {self.difficulty(11)})", ("disarm",)), ("Step around it", ("close",))])
         if kind == "exit":
-            return self.show(dungeon.title, "The way out. " + ("This place is cleared." if dungeon.is_cleared else "The boss is still in here."), [("Leave", ("leave",)), ("Stay", ("close",))])
+            return self.show(dungeon.title, "The way out. " + ("This place is cleared." if dungeon.is_cleared else "The boss is still in here." if any(f.is_boss for f in dungeon.foes) else ""), [("Leave", ("leave",)), ("Stay", ("close",))])
         if kind == "stairs":
             name = thing["name"] if self.shows_names and self.uses_names else "Another folder"
             return self.show("Stairs down", f"{name}. It's deeper in there: danger {dungeon.danger + 1}.", [("Go down", ("down", thing["path"], thing["name"])), ("Not yet", ("close",))])
@@ -2478,7 +2528,8 @@ class Game(tale.Tale, gear.Pack):
         """The hero walks against something."""
         if self.dungeon:
             thing = self.dungeon.thing_at(x, y)
-            return self.open_chest(thing) if thing and thing["kind"] == "chest" else self.tale_step()
+            if thing and thing["kind"] == "chest": return self.open_chest(thing)
+            return self.own_thing(thing) if thing and thing["kind"] == "person" and self.campaign else self.tale_step()
         place = self.realm.at(x, y)
         return self.visit(place) if place else []
 
@@ -2573,7 +2624,7 @@ class Game(tale.Tale, gear.Pack):
         close = ("Leave", ("close",))
         if kind == "dungeon":
             cleared = self.done.get(key, 0)
-            told = f"Danger {place['danger']}. Your hero is level {self.hero.level}. " + ("It has a key you need." if key not in self.keys and len(self.keys) < KEYS_NEEDED else "")
+            told = f"Danger {place['danger']}. Your hero is level {self.hero.level}. " + ("It has a key you need." if key not in self.keys and len(self.keys) < KEYS_NEEDED and not self.is_own else "")
             if key in self.unfinished: told += " You have been in here. The boss still stands."
             if self.wish == "dead" and not self.has_dew: told += " " + (story.DEW_HERE if self.is_worthy(place["danger"]) else story.DEW_NOT_HERE)
             if cleared: told += f" You cleared it {'once' if cleared == 1 else f'{cleared} times'} already."
@@ -2585,8 +2636,10 @@ class Game(tale.Tale, gear.Pack):
         if kind == "castle":
             told = (story.DEW_GOAL + " " if self.wish == "dead" and not self.has_dew else "") + f"Chapter {self.chapter}. {story.GOAL.format(keys=KEYS_NEEDED)} You have {len(self.keys)}. It's day {self.day}."
             return self.show(title, told, ([(story.HEAR_IT, ("tale", "start"))] if not self.tale["at"] else []) + [close], kind)
-        if kind == "inn": return self.show(title, (story.READMES_BACK + " " if self.ending == "freed" else story.INN_EMPTY + " " if self.tale["at"] else "") + f"A bed costs {self.bed_price()} gold. Everyone is healed, and a new day begins. You have {self.bag['gold']} gold.", self.inn_options() + [close], kind)
-        if kind == "shop": return self.show_shop(title)
+        if kind == "inn": return self.show(title, (self.own_inn() if self.is_own else story.READMES_BACK + " " if self.ending == "freed" else story.INN_EMPTY + " " if self.tale["at"] else "") + f"A bed costs {self.bed_price()} gold. Everyone is healed, and a new day begins. You have {self.bag['gold']} gold.", self.inn_options() + [close], kind)
+        if kind == "shop":
+            self.tale.pop("shop", None) # A campaign can have others
+            return self.show_shop(title)
         if used: return self.show(title, "Nothing more here today. Come back after a night at the inn.", [close], kind)
         if kind == "chest":
             luck = random.Random(number_from(self.seed, key, self.day))
@@ -2600,7 +2653,9 @@ class Game(tale.Tale, gear.Pack):
         if kind == "stage": return self.show(title, f"{f'They play {name}. ' if name else ''}Sing along? It lifts everyone's energy, if somebody can hold a tune.", [("Sing", ("sing",)), close], kind)
         if kind == "trainer": return self.show(title, f"\"Hit the dummy, get better!\" A lesson costs {self.lesson_price()} gold and gives everyone {25 * self.hero.level} experience.", [("Take a lesson", ("lesson",)), close], kind)
         if kind == "gambler": return self.show(title, "\"High roll wins, friend. One d20 each, no tricks.\" You both bet 10 gold.", [("Bet 10 gold", ("bet",)), close], kind)
-        return self.show(title, "\"" + self.dice.random.choice(story.RUMORS) + "\"", [("Ask for help", ("ask",)), close], kind)
+        return self.show(title, "\"" + self.dice.random.choice(self.campaign and self.campaign.about.get("rumors") or story.RUMORS) + "\"", [("Ask for help", ("ask",)), close], kind)
+
+    def own_inn(self): return f"{self.fill_in(self.campaign.about['inn'])} " if self.campaign and self.campaign.about.get("inn") else ""
 
     def bed_price(self): return 0 if self.ending == "freed" else (5 + 3 * self.hero.level) // (2 if self.picked.get("mail") == "kept" and not self.is_early else 1)
 
@@ -2613,7 +2668,7 @@ class Game(tale.Tale, gear.Pack):
 
     def inn_options(self):
         options = [(f"Sleep ({self.bed_price()} gold)", ("sleep",))]
-        if len(self.party) < MOST_MEMBERS:
+        if len(self.party) < MOST_MEMBERS and (not self.campaign or self.campaign.about.get("usual friends", True)):
             here = [kind for kind in RECRUITS if kind not in [m.kind for m in self.party]]
             random.Random(number_from(self.seed, self.day)).shuffle(here)
             asked = self.done.get("persuaded") == self.day
@@ -2625,6 +2680,7 @@ class Game(tale.Tale, gear.Pack):
 
     def stock(self):
         """What the shop has today."""
+        if self.is_own and (own := self.own_stock()) is not None: return own
         luck = random.Random(number_from(self.seed, "shop", self.day, self.place["key"]))
         return [make_item(luck, self.hero.level + 1, [m.kind for m in self.party], slot) for slot in ("weapon", "armor", "trinket", "off" if self.day % 2 else "head")]
 
@@ -2632,8 +2688,10 @@ class Game(tale.Tale, gear.Pack):
         sold = self.done.get("sold", {}).get(str(self.day), []) if isinstance(self.done.get("sold"), dict) else []
         options = [("A potion (15 gold)", ("buy", "potions", 15)), ("A battery (15 gold)", ("buy", "batteries", 15)), ("A torch (4 gold)", ("buy", "torches", 4))]
         if not self.bag["lantern"]: options.append(("A lantern that never burns down, and lights 6 tiles (90 gold)", ("buy", "lantern", 90)))
-        options += [(f"{describe_item(item)}: {self.price(item)} gold", ("try", number)) for number, item in enumerate(self.stock()) if number not in sold]
-        return self.show(title, f"\"Everything's fresh!\" You have {self.bag['gold']} gold. Potions: {self.bag['potions']}, batteries: {self.bag['batteries']}, torches: {self.bag['torches']}.", options + ([("Sell something from your bag", ("open bag",))] if self.pack else []) + [("Leave", ("close",))], "shop")
+        options += [(f"{describe_item(item)}: {self.price(item)} gold", ("try", number)) for number, item in enumerate(self.stock()) if self.shelf_of(number) not in sold]
+        shop = self.campaign.shops.get(self.tale.get("shop", "")) if self.campaign else None
+        if shop: title = shop["name"]
+        return self.show(title, f"{self.fill_in(shop['text']) if shop and shop.get('text') else chr(34) + 'Everything is fresh!' + chr(34)} You have {self.bag['gold']} gold. Potions: {self.bag['potions']}, batteries: {self.bag['batteries']}, torches: {self.bag['torches']}.", options + ([("Sell something from your bag", ("open bag",))] if self.pack else []) + [("Leave", ("close",))], "shop")
 
     def pay(self, price):
         if self.bag["gold"] < price: return False
@@ -2661,8 +2719,9 @@ class Game(tale.Tale, gear.Pack):
     def leave_behind(self):
         """Out of the dungeon. If its boss still stands, it stays as it is until the party comes back."""
         old, self.dungeon = self.dungeon, None
+        if self.is_own: self.tale["inside"] = ""
         for member in self.party: member.light, member.dark_eyes, member.quiet = None, 0, 0 # It's bright outside
-        if old and not old.is_cleared:
+        if old and (not old.is_cleared or old.key.startswith("\1")): # In a campaign, everything stays as the party left it
             old.foes = [f for f in old.foes if f.is_up]
             self.unfinished[old.key] = old.save()
 
@@ -2684,6 +2743,7 @@ class Game(tale.Tale, gear.Pack):
         self.totals["deepest"] = max(self.totals.get("deepest", 0), dungeon.depth)
         events = [{"kind": "scene"}, {"kind": "enter", "title": dungeon.title, "depth": dungeon.depth}]
         if not self.has_light(): events.append({"kind": "dark", "text": "It's dark in here. Press L to make some light."})
+        if self.is_own: return events + self.chapter_enter() + (self.meet() if not self.card and not self.fight else []) # First the words, then the monsters
         return events + self.meet() + self.chapter_enter()
 
     # --- Light ---
@@ -2870,7 +2930,7 @@ class Game(tale.Tale, gear.Pack):
     def do_try(self, number):
         item = self.stock()[number]
         if self.bag["gold"] < self.price(item): return self.show_shop()
-        self.offered = number
+        self.offered = self.shelf_of(number)
         return self.offer_item(item, self.price(item))
 
     def do_equip(self, id, price):
@@ -2906,7 +2966,7 @@ class Game(tale.Tale, gear.Pack):
     def lifetime(self):
         """[(name, value), ...] for the sheet: everything since the first hero."""
         t = self.totals
-        beaten = sorted(t.get("kinds", {}).items(), key=lambda kind: -kind[1])
+        beaten = sorted(((kind, count) for kind, count in t.get("kinds", {}).items() if kind in BEASTS), key=lambda kind: -kind[1]) # Not the ones of another campaign
         rows = [("Monsters beaten", t.get("monsters", 0)), ("Bosses beaten", t.get("bosses", 0)), ("Dungeons cleared", t.get("dungeons", 0)), ("Deepest floor", t.get("deepest", 0)), ("Chapters won", t.get("chapters", 0)),
                 ("Fights won", t.get("won", 0)), ("Defeats", t.get("defeats", 0)), ("Ran away", t.get("fled", 0)), ("Damage dealt", t.get("damage", 0)), ("Combos", t.get("combos", 0)), ("Gold earned", t.get("gold", 0)),
                 ("Chests opened", t.get("chests", 0)), ("Steps taken", t.get("steps", 0)), ("Nights slept", t.get("nights", 0)), ("Heroes made", t.get("heroes", 0))]

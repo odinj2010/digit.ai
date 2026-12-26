@@ -1,0 +1,266 @@
+# Every scene is a card with a text and up to seven buttons.
+# An empty line starts a new paragraph. {hero} is the name of the player's hero, {digit} is the robot.
+
+[scenes.letter]
+title = "A letter from a gull"
+who = "digit"
+text = """
+A gull lands on {digit}'s head, drops a wet letter, and leaves without a word.
+
+"The light has gone out," it says, in very neat writing. "Please don't come. If you come anyway, bring a rope.
+Wick, keeper of the lighthouse."
+
+"That's the politest cry for help I've ever read," says {digit}.
+"""
+
+    [[scenes.letter.options]]
+    say = "We're going, of course"
+    set = ["kind"]                  # The game remembers this word. Conditions can ask for it later
+    journal = "A gull brought a letter from Wick, the keeper of the lighthouse. The light has gone out."
+    next = "road"
+
+    [[scenes.letter.options]]
+    say = "Does it say anything about money?"
+    journal = "A gull brought a letter from Wick, the keeper of the lighthouse. The light has gone out."
+    next = "money"
+
+[scenes.money]
+title = "The other side of the letter"
+who = "digit"
+text = """
+{digit} turns it over. "There's a coin stuck to it. With jam." It hands you the coin, and keeps the jam.
+"""
+give = ["5 gold"]
+
+    [[scenes.money.options]]
+    say = "Good enough. Let's go"
+    next = "road"
+
+[scenes.road]
+title = "The coast"
+text = """
+The harbor is quiet. The boats stay in, because nobody can see the rocks at night anymore.
+
+A lamp burns in the net loft. Old Pell lives there, and Old Pell knows everybody.
+"""
+
+# ---- Old Pell, in the net loft. Which scene comes first is in places.toml ----
+
+[scenes.pell]
+who = "pell"
+text = """
+"Wick? Good lad. Talks to the lamp, but who doesn't." Pell doesn't look up from the net.
+
+"Light needs its lens. Brass thing, big as a plate. Smugglers took it down to the tide cave,
+the night it went dark. I saw them. Nobody asked me."
+"""
+
+    [[scenes.pell.options]]
+    say = "Why didn't you tell anybody?"
+    next = "pell sad"
+
+    [[scenes.pell.options]]
+    say = "We'll get it back"
+    set = ["knows about lens"]
+    lore = "the lens"               # A page for the journal, from world.toml
+    next = "pell shop"
+
+[scenes."pell sad"]
+who = "pell"
+text = """
+The needle stops. "I just did," says Pell. "You're the first who came up the stairs."
+"""
+add = { trust = 1 }                 # A counter. Conditions can compare it: "trust >= 2"
+set = ["knows about lens"]
+lore = "the lens"
+
+    [[scenes."pell sad".options]]
+    say = "Thank you, Pell"
+    next = "pell shop"
+
+[scenes."pell shop"]
+who = "pell"
+text = """
+"Take something warm with you. I've got things to sell. And take the dog. It's been staring at that lighthouse for three days."
+"""
+
+    [[scenes."pell shop".options]]
+    say = "Show me what you have"
+    shop = "pell"
+
+    [[scenes."pell shop".options]]
+    say = "The dog?"
+    if = ["not with biscuit"]
+    next = "biscuit"
+
+    [[scenes."pell shop".options]]
+    say = "We'll be back"
+
+[scenes.biscuit]
+who = "biscuit"
+text = """
+A big, gray, very serious dog. It looks at you, then at the lighthouse, then at you again, as if you were a bit slow.
+"""
+
+    [[scenes.biscuit.options]]
+    say = "Come along, Biscuit"
+    join = "biscuit"
+    journal = "Biscuit, the dog of the lighthouse, is with us now."
+
+    [[scenes.biscuit.options]]
+    say = "Stay here, good dog"
+
+# ---- The heron walks around on the map. See monsters.toml ----
+
+[scenes.heron]
+who = "heron"
+text = """
+The heron stands on one leg and looks at your bag. Not at you. At your bag.
+"""
+
+    [[scenes.heron.options]]
+    say = "Give it something shiny (5 gold)"
+    take = ["5 gold"]               # The button is only there if the party has it
+    if = ["not fed heron"]
+    set = ["fed heron"]
+    add = { trust = 1 }
+    next = "heron happy"
+
+    [[scenes.heron.options]]
+    say = "Watch where it looks (Perception)"
+    if = ["not saw moths"]
+    check = "Perception"            # One roll of the big die. Whoever is best at it rolls
+    difficulty = 11
+    success = "heron looks"
+    failure = "heron leaves"
+
+    [[scenes.heron.options]]
+    say = "Bow, and go on"
+
+[scenes."heron happy"]
+who = "heron"
+text = """
+It takes the coin, turns it around twice, and puts a feather in your hand. You have the feeling that you just made a deal.
+"""
+give = ["Heron's Feather"]
+
+[scenes."heron looks"]
+who = "heron"
+text = """
+It looks up. You look up, too. Around the dark lighthouse, the air is moving. Thousands of small wings, all of them going in, and none coming out.
+"""
+set = ["saw moths"]
+experience = 20
+
+[scenes."heron leaves"]
+who = "heron"
+text = """It looks at you the way people look at somebody who waves at the wrong person. Then it's gone."""
+
+# ---- The tide cave ----
+
+[scenes."cave door"]
+title = "The tide cave"
+text = """
+The sea has just left, and it will be back. Somebody has painted an arrow on the wall, and the word WET.
+"""
+
+[scenes.wick]
+who = "wick"
+once = true                         # This scene comes only once
+text = """
+Behind the barrels sits a young man with a wet beard and a dry sense of humor. "You came anyway," says Wick. "People do that. Did you bring a rope?"
+
+"I followed the smugglers, and then the tide followed me. The lens is right over there. But listen: they didn't put the light out.
+They took the lens because it was already dark. Something up there drinks the light."
+"""
+
+    [[scenes.wick.options]]
+    say = "What does it look like?"
+    next = "wick moth"
+
+    [[scenes.wick.options]]
+    say = "Go home, Wick. We'll do the rest"
+    add = { trust = 1 }
+    journal = "We found Wick in the tide cave. He says that something drinks the light."
+
+[scenes."wick moth"]
+who = "moth"
+text = """
+"Like a curtain that breathes. I talked to it. I talk to everything up there. It was cold, I think. It kept something under its wings."
+"""
+set = ["knows about eggs"]
+
+# ---- The lighthouse ----
+
+[scenes."tower door"]
+title = "The lighthouse"
+text = """
+It's warm in here. There's gray dust on every step, soft as flour. It's not dust. It comes off when wings touch the wall.
+"""
+
+[scenes."moth beaten"]
+who = "moth"
+text = """
+The great moth folds up in front of the dead lamp. It could still fight. It doesn't.
+
+Under its wings lie eggs, hundreds of them, pale and cold. It drank the light to keep them warm, and it wasn't enough.
+The brass lens is heavy in your hands.
+"""
+
+    [[scenes."moth beaten".options]]
+    say = "Put the lens in, and drive the moth out"
+    take = ["Brass Lens"]
+    ending = "bright"
+
+    [[scenes."moth beaten".options]]
+    say = "Put the lens in, and turn the lamp so that it warms the eggs, too"
+    if = ["trust >= 2"]             # Only for players who were kind to people on the way
+    take = ["Brass Lens"]
+    ending = "shared"
+
+    [[scenes."moth beaten".options]]
+    say = "Leave it all as it is, and go"
+    ending = "dark"
+
+# ---- Something that happens by itself ----
+
+[[events]]
+scene = "night"
+when = "night"                      # After a night at the inn
+if = ["knows about lens"]
+
+[scenes.night]
+title = "In the middle of the night"
+who = "digit"
+text = """
+You wake up because {digit} stands at the window. "I tried something," it says. "I turned on my lamp, just for a second.
+A moth came. Then forty. They didn't do anything. They just wanted to be here."
+"""
+set = ["knows about eggs"]
+
+[endings.bright]
+title = "The light is back"
+text = """
+The beam goes around, and all the boats go out. Wick waves from the balcony. For a week, everybody in the harbor finds gray dust on their windowsills. Then the rain takes it.
+
+{digit} keeps looking at the lamp. "It works," it says. "It works perfectly."
+"""
+
+[endings.shared]
+title = "Every eleventh turn"
+who = "moth"
+text = """
+The light is back, and it has a hiccup. Every eleventh turn it stops for one breath and shines inward. The sailors get used to it. They call it the blink.
+
+In spring, on a night without wind, the whole coast sees them fly: thousands of small, warm lights, going out over the sea.
+
+Wick sends a letter. It says: "Please come. Don't bring a rope."
+"""
+
+[endings.dark]
+title = "The dark coast"
+text = """
+You close the door behind you, quietly. The boats stay in. People learn to live by the moon. They're not angry with you. They just don't look up anymore.
+
+Biscuit, or somebody's dog, howls at the tower, once. Something up there answers.
+"""

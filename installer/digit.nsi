@@ -142,6 +142,7 @@ FunctionEnd
 !macro RemoveDigit
   RMDir /r "$INSTDIR\digit"
   RMDir /r "$INSTDIR\assets"
+  RMDir /r "$INSTDIR\campaigns"
   RMDir /r "$INSTDIR\piper_tts" ; This and the next few are from the first test build
   RMDir /r "$INSTDIR\speech_model"
   RMDir /r "$INSTDIR\chess_model"

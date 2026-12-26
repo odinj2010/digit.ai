@@ -1,0 +1,53 @@
+# People, monsters and animals.
+
+[people.pell]
+name = "Old Pell"
+picture = "villager"                # keeper, villager, temp, digit, a class, a monster, or a picture file of your own
+
+[people.wick]
+name = "Wick"
+picture = "keeper"
+about = "\"I'm fine down here. It's dry, on Tuesdays.\""      # What the game shows when there is no scene for them
+scene = "wick"
+
+[people.biscuit]
+name = "Biscuit"
+title = "Lighthouse dog"
+picture = "wolf"
+class = "ranger"                    # Who has a class can join the party: knight, wizard, ranger, cleric, rogue or robot
+stats = { DEX = 15, WIS = 15 }
+
+# "like" is a monster that the game has already. Yours starts as a copy of it, and you only write down what is different.
+# All numbers are for danger 1. In more dangerous places, monsters get stronger by themselves.
+[monsters.crab]
+name = "Lantern Crab"
+like = "bug"
+armor = 14
+health = 7
+speed = 3
+weak = ["bludgeoning", "lightning"]
+
+[monsters."dust moth"]
+name = "Dust Moth"
+like = "moth"
+wanders = true                      # Some of them are on the map, too
+
+[monsters.moth]
+name = "the Mother of Moths"
+picture = "moth.png"
+like = "glitch"
+health = 34
+damage = "1d8"
+reach = 2
+kind_of_damage = "radiant"
+weak = ["fire", "cold"]
+special = "summon"                  # Every third turn: none, slam, breath or summon
+special_name = "Drink the light"
+summons = "dust moth"
+
+[monsters.heron]
+name = "Heron"
+picture = "heron.png"
+calm = true                         # An animal that never fights. Walk up to it to see its scene
+wanders = true
+scene = "heron"

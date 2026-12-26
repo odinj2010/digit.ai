@@ -166,4 +166,7 @@ def theme_of(key, is_lair=False):
     if is_lair: return LAIR_THEME
     if key == LAST: return LAIR_THEME
     if key == INN: return "inn"
+    if str(key).startswith("\1"): # Of a campaign, with its look in between, see own_key() in quest_teller.py
+        _, look, key = str(key).split("\1", 2)
+        if look: return look
     return list(THEMES)[sum(ord(c) * (i + 3) for i, c in enumerate(str(key))) % len(THEMES)]

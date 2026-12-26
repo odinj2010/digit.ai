@@ -7,7 +7,7 @@ import math
 import random
 
 from PyQt6.QtCore import QPointF, QRectF, Qt
-from PyQt6.QtGui import QColor, QFont, QLinearGradient, QPainterPath, QPen, QPolygonF, QRadialGradient
+from PyQt6.QtGui import QColor, QFont, QImageReader, QLinearGradient, QPainter, QPainterPath, QPen, QPixmap, QPolygonF, QRadialGradient
 
 import creatures
 import quest_beasts as beasts
@@ -323,7 +323,9 @@ class Monsters:
 
     def draw(self, painter, foe, clock, hurt=0.0):
         look = foe.rules.look
-        if foe.beast in beasts.PICTURES: return beasts.draw(painter, foe.beast, clock, hurt, self.battle.x)
+        if look.startswith("picture "): return draw_picture(painter, look[8:], clock, self.battle.x)
+        if look.startswith("figure "): return draw_somebody(painter, look[7:], clock)
+        if look in beasts.PICTURES: return beasts.draw(painter, look, clock, hurt, self.battle.x)
         if look == "Collector": return draw_collector(painter, clock, hurt)
         if foe.id not in self.known:
             kind = getattr(creatures, look)
@@ -339,6 +341,40 @@ class Monsters:
         creature.clock, creature.hurt, creature.health = clock, hurt, max(1, min(4, math.ceil(4 * foe.health / foe.most_health))) if look == "Worm" else 9
         if look == "Worm": painter.scale(0.62, 0.62), painter.translate(0.9 if self.battle.x > 0 else -0.9, 0)
         creature.picture(painter)
+
+
+# --- Pictures from the files of a campaign ---
+
+files = {} # {path: QPixmap, or None if it can't be read}
+
+
+def draw_picture(painter, path, clock=0.0, side=1):
+    """A picture of a campaign, as big as a figure. side: below 0 it looks to the left. quest_campaign.py has made sure that it's in the campaign's folder."""
+    if path not in files:
+        if len(files) > 200: files.clear()
+        reader = QImageReader(path)
+        reader.setAutoTransform(True)
+        size, picture = reader.size(), None
+        if size.isValid() and max(size.width(), size.height()) <= 4096:
+            if max(size.width(), size.height()) > 256: reader.setScaledSize(size.scaled(256, 256, Qt.AspectRatioMode.KeepAspectRatio))
+            picture = reader.read()
+        files[path] = QPixmap.fromImage(picture) if picture is not None and not picture.isNull() else None
+    picture = files[path]
+    if picture is None: return write(painter, "?", 1.2, 0, 0, "#c9ced8")
+    most = max(picture.width(), picture.height())
+    wide, tall = 1.9 * picture.width() / most, 1.9 * picture.height() / most
+    painter.save()
+    painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+    if side < 0: painter.scale(-1, 1)
+    painter.drawPixmap(QRectF(-wide / 2, 0.92 - tall + 0.02 * math.sin(clock * 2.4), wide, tall), picture, QRectF(picture.rect()))
+    painter.restore()
+
+
+def draw_somebody(painter, name, clock=0.0):
+    """One of the game's own figures by its name: a prop such as "keeper", or a class and a species."""
+    if name in beasts.PROPS: return beasts.PROPS[name](beasts.Brush(painter, clock, 0))
+    kind, _, species = name.partition(" ")
+    draw_hero(painter, kind, clock, species=species)
 
 
 # --- Buildings ---

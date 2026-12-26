@@ -17,6 +17,7 @@ from PyQt6.QtGui import QColor
 
 import colors
 import lore
+import quest_campaign
 import quest_desktop
 import quest_rules as rules
 import quest_story as story
@@ -27,7 +28,7 @@ HEROES = "quest_heroes.json" # The ones who wait while another one plays
 MOST_HEROES = 6 # On the first page
 IDLE_SECONDS = 900 # Then Digit goes its own way, while the board stays open
 QUIET_SECONDS = 25 # Between two remarks, at least
-ALWAYS = ("cart", "dark", "tag", "dew", "boss", "boss won", "lost", "chapter", "chapter told", "key", "level", "new combo") # Worth a word also right after another one
+ALWAYS = ("cart", "dark", "tag", "dew", "boss", "boss won", "lost", "chapter", "chapter told", "campaign over", "key", "level", "new combo") # Worth a word also right after another one
 
 LINES = {
     "start": [("happy", "Roll for initiative! I've always wanted to say that."), ("happy", "Welcome, hero! I'm your companion and the game master. No conflict of interest at all."), ("excited", "Your desktop has monsters. I knew it. I live here.")],
@@ -50,6 +51,7 @@ LINES = {
     "key": [("happy", "A key! The Garbage Collector is getting nervous."), ("excited", "Another key for the Recycle Bin!")],
     "chapter": [("excited", "We did it! The Garbage Collector is history! You're a real hero, and I'm a real sidekick!")],
     "chapter told": [("relaxed", "Thank you for staying until the end. I mean it."), ("relaxed", "That was a story. Shall we have some tea? You drink it, I hold the cup.")],
+    "campaign over": [("relaxed", "The end! Somebody made that up, and we lived in it for a while."), ("happy", "What an ending! We could write one ourselves, you know.")],
     "dew": [("excited", "The Dewdrop of Dawn! We actually found it!"), ("happy", "Is that... the Dewdrop? Nobody breathe on it.")],
     "wilted": [("sad", "My plant is still dead. The Dewdrop of Dawn is in one of these dungeons. Please, let's find it."), ("sad", "We're here for the Dewdrop of Dawn. It's the only thing that brings my plant back.")],
     "cart": [("surprised", "That's our cart. That's not how carts usually lie.")],
@@ -125,8 +127,7 @@ class Quest(QObject):
         board.digit_kind = "robot" if is_robot else "familiar"
         board.digit_colors = colors.chosen(pet.config, pet.shown_character) if is_robot else {}
         board.wallpaper = quest_desktop.read_wallpaper(self.place, self.area)
-        saved = self.game or self.load()
-        board.show_title(bool(saved), saved.hero.name if saved else pet.config.get("user_name") or "Hero", self.who_waits())
+        saved = self.show_first_page()
         board.show()
         board.raise_()
         board.activateWindow()
@@ -135,6 +136,12 @@ class Quest(QObject):
         self.timer.start()
         self.tick()
         return "resume" if saved else "start"
+
+    def show_first_page(self):
+        """Returns the game that can go on, or None."""
+        saved = self.game or self.load()
+        self.board.show_title(bool(saved), saved.hero.name if saved else self.pet.config.get("user_name") or "Hero", self.who_waits())
+        return saved
 
     def build(self):
         board = self.board = QuestBoard()
@@ -152,23 +159,32 @@ class Quest(QObject):
     def start(self, kind, scores, name, uses_names):
         """Goes on with the saved game, or starts a new one if there is a kind."""
         saved = self.load() or self.game # The file is what the game really goes on from, so it's always tried
+        id = self.board.pick["campaign"] if kind or not saved else saved.tale.get("campaign", "")
+        campaign = quest_campaign.find(id)
+        if id and not (campaign and campaign.works): # Nothing is lost. Once its files are back or fixed, it goes on
+            self.show_first_page()
+            name = saved.tale.get("title", id) if saved and not kind else id
+            return self.board.show_message(f"The campaign \"{name}\" has a mistake in its files now. Pick it from the list of campaigns to see what's wrong." if campaign else f"The files of the campaign \"{name}\" are gone. Put its folder \"{id}\" back, and you can go on.")
+        quest_campaign.use(campaign)
         if kind or not saved:
             totals = dict(saved.totals) if saved else {}
             if saved: self.let_wait(saved)
             self.game = game = rules.Game()
             game.totals, game.uses_names = totals, uses_names
+            if campaign: game.begin_campaign(campaign)
             robot = self.board.digit_kind == "robot"
             game.start(name or "Hero", kind or "knight", scores or [s for s, _ in rules.roll_stats(rules.Dice())], self.board.digit_name, "robot", "" if robot else rules.FAMILIAR, self.board.pick["species"])
             self.board.log = []
         else:
             self.game = game = saved
+            game.campaign = campaign
             self.board.log_from_save(self.saved_log)
             game.digit.name, game.digit.title = self.board.digit_name, "" if self.board.digit_kind == "robot" else rules.FAMILIAR
         self.began = {**game.totals, "level": game.hero.level}
         is_new = game.realm_size is None
         self.make_realm()
         game.number = lore.two_digits(self.pet.config.get("robot_number")) if "number" in self.pet.effects_now() else lore.DEFAULT_NUMBER
-        events = game.go_on() if not is_new else game.do_tale("start")
+        events = game.go_on() if not is_new else game.start_campaign() if campaign else game.do_tale("start")
         if not game.card: events += game.offer_tale()
         game.ask_species()
         self.see_plant()
@@ -205,7 +221,8 @@ class Quest(QObject):
         found = []
         for saved in self.heroes()[:MOST_HEROES]:
             hero = saved["party"][0]
-            found.append((str(hero["name"]), f"{rules.KINDS[hero['kind']].title}, level {hero['level']}" if hero.get("kind") in rules.KINDS else ""))
+            campaign = str(saved.get("tale", {}).get("title", ""))[:20]
+            found.append((str(hero["name"]), f"{rules.KINDS[hero['kind']].title} {hero['level']}, {campaign}" if campaign and hero.get("kind") in rules.KINDS else f"{rules.KINDS[hero['kind']].title}, level {hero['level']}" if hero.get("kind") in rules.KINDS else ""))
         return found
 
     def let_wait(self, game):
@@ -237,7 +254,8 @@ class Quest(QObject):
         icons, board.icons = quest_desktop.read_icons(self.icons, self.place, self.area, cols, rows, game.uses_names, size)
         for each in icons: # A realm without real names is made up, and never touches a folder
             if not game.uses_names: each.update(name="", path="")
-        game.enter_realm(rules.make_realm(icons, cols, rows, game.seed + game.chapter, game.chapter, quest_desktop.find_caves() if game.uses_names else (), game.land_seed))
+        game.enter_realm(rules.make_realm(icons, cols, rows, game.seed + game.chapter, game.chapter, quest_desktop.find_caves() if game.uses_names else (), game.land_seed,
+                                          (game.places_for(), game.campaign.about.get("usual dungeons", True), game.campaign.names) if game.campaign else None))
         if board.game is game and game.dungeon is None: board.new_scene()
 
     def leave(self):
@@ -339,7 +357,7 @@ class Quest(QObject):
             board.update()
         if self.game:
             self.game.shows_names = not hides
-            if board.page != "title": self.see_plant()
+            if board.page not in ("title", "shelf"): self.see_plant()
         if not self.active: return
         if board.isActiveWindow(): pet.last_activity_time = time.time()
         if not (self.game and self.game.fight): self.lower_cannon()
@@ -432,7 +450,7 @@ class Quest(QObject):
         if STOP.fullmatch(said):
             board.leave()
             return "Game saved. Your desktop is back, exactly as it was."
-        if not game or board.page == "title": return None
+        if not game or board.page in ("title", "shelf"): return None
         if SHEET.fullmatch(said):
             board.open_sheet()
             return "Here's the sheet."
@@ -473,6 +491,7 @@ class Quest(QObject):
         if low < 0.5: return "We're hurt. Let's sleep at the inn first."
         if game.wish == "dead": return story.DEW_GOAL
         if game.hero.points: return "You have a stat point. Open the character sheet with C."
+        if game.is_own: return game.goal()[0] or "Talk to people, and look at the places with a name."
         if len(game.keys) >= rules.KEYS_NEEDED: return story.ALL_KEYS
         if len(game.party) < 3: return "Two of us is a small party. Ask at the inn for more people, then try the dungeon with the lowest danger."
         return "Try the dungeon with the lowest danger that still has a key."

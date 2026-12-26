@@ -22,6 +22,7 @@ import quest_gear
 import quest_land as land
 import quest_rules as rules
 import quest_scenery as scenery
+import quest_shelf
 import quest_srd as srd
 import quest_story as story
 from quest_rules import KINDS, SKILLS, STATS, STATUSES, describe_item, far, modifier, needed_for, spot
@@ -50,7 +51,7 @@ class Seen:
         self.side = 1 # Which way it looks: 1 right, -1 left
 
 
-class QuestBoard(quest_bag.BagPage, QWidget):
+class QuestBoard(quest_bag.BagPage, quest_shelf.ShelfPage, QWidget):
     is_part_of_digit = True # For front.py: Digit, the game master, stands in front of the board
 
     left = pyqtSignal()
@@ -85,6 +86,8 @@ class QuestBoard(quest_bag.BagPage, QWidget):
         self.lamp_color = QColor(art.LAMP)
         self.aiming = None # The skill the user picks a target for
         self.new_bag()
+        self.new_shelf()
+        self.shows_world, self.lore_number = False, 0 # In the journal of a campaign
         self.shows_spells = False # The list of spells is open
         self.member, self.shows_journal = 0, False # On the sheet
         self.banner, self.warning = ("", 0.0), "" # warning: above the buttons, for as long as the mouse is there
@@ -96,7 +99,7 @@ class QuestBoard(quest_bag.BagPage, QWidget):
         self.next_play = self.next_save = 0.0
         self.is_unsaved = False # Something happened since the last save
         self.used = time.monotonic() # When the user last did something
-        self.pick = {"species": "human", "kind": "knight", "rolls": [], "name": "", "names": True, "typing": False, "has_save": False, "others": []}
+        self.pick = {"species": "human", "kind": "knight", "rolls": [], "name": "", "names": True, "typing": False, "has_save": False, "others": [], "campaign": "", "title": quest_shelf.OURS}
         self.timer = QTimer(self)
         self.timer.timeout.connect(self.tick)
 
@@ -173,7 +176,7 @@ class QuestBoard(quest_bag.BagPage, QWidget):
         self.log = [(str(text), QColor(color), str(who)) for text, color, who in lines]
 
     def show_message(self, text):
-        self.message = text, time.monotonic() + 3.5
+        self.message = text, time.monotonic() + max(3.5, len(text) / 16)
         self.update()
 
     def new_scene(self):
@@ -206,12 +209,12 @@ class QuestBoard(quest_bag.BagPage, QWidget):
             self.timer.start(500)
             return
         try:
-            if self.game and self.page != "title": self.go_on(now, seconds)
+            if self.game and self.page not in ("title", "shelf"): self.go_on(now, seconds)
         except Exception as e: # The game must never close Digit
             print(f"Quest Error: {type(e).__name__}: {e}")
             self.queue, self.playing, self.steps = [], None, []
             self.sync()
-        if self.game and self.page != "title" and self.is_unsaved and not self.is_busy and now > self.next_save: # Also in the middle of a walk, so a crash costs nothing
+        if self.game and self.page not in ("title", "shelf") and self.is_unsaved and not self.is_busy and now > self.next_save: # Also in the middle of a walk, so a crash costs nothing
             self.is_unsaved, self.next_save = False, now + 2
             self.changed.emit()
         calm = not (self.is_busy or self.steps or self.floats or self.effects or self.die or self.clock < 1.6 or now < self.banner[1] or self.fight and not self.is_users_turn or self.is_fading)
@@ -651,6 +654,7 @@ class QuestBoard(quest_bag.BagPage, QWidget):
         self.used = time.monotonic()
         if key == Qt.Key.Key_Escape: return self.leave()
         if self.page == "title": return self.type_name(event)
+        if self.page == "shelf": return
         if not self.game: return
         if key == Qt.Key.Key_J: return self.open_journal() if self.page == "game" or not self.shows_journal else self.open_sheet(self.member)
         if key in (Qt.Key.Key_C, Qt.Key.Key_Tab): return self.open_sheet(self.member if self.page == "sheet" else 0)
@@ -721,7 +725,8 @@ class QuestBoard(quest_bag.BagPage, QWidget):
         self.buttons = []
         try:
             painter.fillRect(self.rect(), DARK)
-            if self.page == "title" or not self.game: self.draw_title(painter)
+            if self.page == "shelf": self.draw_shelf(painter)
+            elif self.page == "title" or not self.game: self.draw_title(painter)
             else:
                 self.draw_map(painter)
                 self.draw_panel(painter)
@@ -928,17 +933,17 @@ class QuestBoard(quest_bag.BagPage, QWidget):
 
     def draw_names(self, painter, cell):
         """Real names under the places, so every icon can still be found. Its picture is next to the name."""
-        if not self.shows_names or self.clock < 0.6: return
+        if self.hides_names or self.clock < 0.6: return
         size = max(10.0, min(14.0, cell * 0.16))
         font = QFont("Segoe UI")
         font.setPixelSize(round(size))
         font.setBold(True)
         metrics = QFontMetricsF(font)
         for place in self.game.realm.places:
-            name = place["name"]
+            name = place["title"] if "own" in place else place["name"] if self.shows_names else ""
             if not name: continue
             for ending in (".lnk", ".url"): name = name[:-4] if name.lower().endswith(ending) else name
-            picture = self.icons.get(place["icon"]) if place["kind"] != "dungeon" else None
+            picture = self.icons.get(place["icon"]) if place["kind"] != "dungeon" and "own" not in place else None
             more = size * 1.25 if picture is not None else 0
             name = metrics.elidedText(name, Qt.TextElideMode.ElideRight, cell * 1.12 - more)
             wide, at = metrics.horizontalAdvance(name) + more + 8, self.middle_of(place["x"], place["y"])
@@ -951,9 +956,13 @@ class QuestBoard(quest_bag.BagPage, QWidget):
 
     def draw_things(self, painter, cell):
         for thing in self.game.dungeon.things:
-            if (thing["x"], thing["y"]) not in self.game.dungeon.seen or thing.get("hidden"): continue
-            self.at(painter, self.middle_of(thing["x"], thing["y"]), cell * 0.72)
-            art.draw_thing(painter, thing["kind"], self.clock + thing["x"])
+            if (thing["x"], thing["y"]) not in self.game.dungeon.seen or thing.get("hidden") or thing["kind"] == "spot": continue
+            self.at(painter, self.middle_of(thing["x"], thing["y"]), cell * (0.86 if thing["kind"] == "person" else 0.72))
+            campaign = self.game.campaign
+            if thing["kind"] == "person": campaign and self.draw_somebody(painter, self.game.picture_of_who(thing["who"]), self.clock + thing["x"], thing["who"])
+            elif thing["kind"] == "picture": campaign and art.draw_picture(painter, campaign.picture(thing["file"]), 0)
+            elif thing["kind"] == "item": campaign and thing["item"] in (*campaign.items, *srd.ITEMS) and quest_bag.draw_item(painter, campaign.make_item(thing["item"]), self.clock)
+            else: art.draw_thing(painter, thing["kind"], self.clock + thing["x"])
             painter.restore()
 
     def draw_dark(self, painter, left, top, cell):
@@ -1025,11 +1034,11 @@ class QuestBoard(quest_bag.BagPage, QWidget):
                 painter.save()
                 painter.setOpacity(0.35)
                 painter.translate((-0.7, 0.7, 0)[i] + 0.06 * math.sin(self.clock * 3 + i), (0.1, 0.1, -0.35)[i])
-                art.draw_hero(painter, self.kind_of(unit), now % 1000, None, species=unit.species)
+                self.draw_member(painter, unit, now % 1000, plain=True)
                 painter.restore()
             weapon = unit.gear["weapon"]
             if weapon and weapon.get("magic"): art.glow(painter, 0.6, -0.3, 0.5, quest_bag.color_of(weapon), 0.7) # What burns or freezes can be seen
-            art.draw_hero(painter, self.kind_of(unit), now % 1000 + len(unit.name), self.digit_colors if unit.id == "digit" else None, is_on or unit is self.game.hero and not self.fight, unit.species)
+            self.draw_member(painter, unit, now % 1000 + len(unit.name), is_on or unit is self.game.hero and not self.fight)
         painter.restore()
         painter.restore()
         shown = next((name for name in ("held", "asleep", "restrained", "afraid", "prone", "slowed", "hasted", "outlined", "barrier") if name in unit.status), "") if seen.up else ""
@@ -1049,6 +1058,22 @@ class QuestBoard(quest_bag.BagPage, QWidget):
         painter.setBrush(QColor(255, 255, 255, round(70 * (1 - stride % 1))))
         painter.drawEllipse(QPointF(-0.5 - 0.3 * (stride % 1), 0.86), 0.09 + 0.08 * (stride % 1), 0.06 + 0.05 * (stride % 1))
         painter.rotate(6 * swing)
+
+    def draw_member(self, painter, member, clock, is_on=False, plain=False):
+        """Somebody of the party. plain: without its colors, for a copy made of magic."""
+        if member.picture: self.draw_somebody(painter, member.picture, clock, member.id)
+        else: art.draw_hero(painter, self.kind_of(member), clock, self.digit_colors if member.id == "digit" and not plain else None, is_on, member.species)
+
+    def draw_somebody(self, painter, what, clock, id="card"):
+        """Who or what a campaign shows. what: from picture_of_who() in quest_teller.py. Returns False if that isn't something to draw here."""
+        kind, _, name = what.partition(" ")
+        if kind == "picture": art.draw_picture(painter, name, clock)
+        elif kind == "figure": art.draw_somebody(painter, name, clock)
+        elif kind == "foe" and name in rules.BEASTS: self.monsters.draw(painter, rules.make_foe("", name, 1, id, True), clock)
+        elif what == "digit": art.draw_hero(painter, self.digit_kind, clock, self.digit_colors)
+        elif what in self.STORY_PICTURES: art.draw_thing(painter, what, clock)
+        else: return False
+        return True
 
     def kind_of(self, member): return self.digit_kind if member.id == "digit" else member.kind
 
@@ -1110,7 +1135,8 @@ class QuestBoard(quest_bag.BagPage, QWidget):
                 lines += [f"Combo! {skill.name} sets off {combo.name}" for skill, combo in ready if combo]
         elif self.game.dungeon:
             thing = self.game.dungeon.thing_at(*tile)
-            if thing and not thing.get("hidden"): lines = [{"chest": "A chest", "potion": "A potion", "battery": "A battery", "gold": "Gold", "torch": "A torch", "keeper": "Readme, the innkeeper", "counter": "The counter", "cup": "A cup. It's still warm", "table": "A table", "barrel": "A barrel", "trap": "A trap. Step on it to disarm it", "camp": "A quiet corner to rest", "stairs": "Stairs into the next folder", "exit": "The way out"}[thing["kind"]]]
+            if thing and not thing.get("hidden") and thing["kind"] in ("person", "item"): lines = [self.name_of_thing(thing)]
+            elif thing and not thing.get("hidden") and thing["kind"] not in ("spot", "picture"): lines = [{"chest": "A chest", "potion": "A potion", "battery": "A battery", "gold": "Gold", "torch": "A torch", "keeper": "Readme, the innkeeper", "counter": "The counter", "cup": "A cup. It's still warm", "table": "A table", "barrel": "A barrel", "trap": "A trap. Step on it to disarm it", "camp": "A quiet corner to rest", "stairs": "Stairs into the next folder", "exit": "The way out"}.get(thing["kind"], thing["kind"].capitalize())]
         else:
             place = self.game.realm.at(*tile)
             if place:
@@ -1130,6 +1156,11 @@ class QuestBoard(quest_bag.BagPage, QWidget):
         self.plate(painter, box)
         for i, line in enumerate(lines): self.words(painter, QRectF(box.x() + 11, box.y() + 5 + 19 * i, wide - 18, 19), line, 13, TEXT if i == 0 else SOFT, bold=i == 0)
 
+    def name_of_thing(self, thing):
+        campaign = self.game.campaign
+        if not campaign: return "Something"
+        return campaign.people.get(thing["who"], {}).get("name", "Somebody") if thing["kind"] == "person" else campaign.name_of_item(thing["item"])
+
     # Around the map
 
     def draw_panel(self, painter):
@@ -1139,7 +1170,7 @@ class QuestBoard(quest_bag.BagPage, QWidget):
         painter.fillRect(QRectF(left if self.panel_on_right else left + wide - 2, 0, 2, self.height()), QColor(255, 255, 255, 30))
         x, w, y = left + 12, wide - 24, 10
         self.words(painter, QRectF(x, y, w, 24), "DESKTOP QUEST", 17, GOLD, bold=True)
-        self.words(painter, QRectF(x, y + 23, w, 18), f"Chapter {game.chapter}, day {game.day}   Keys {len(game.keys)}/{rules.KEYS_NEEDED}", 12.5, SOFT)
+        self.words(painter, QRectF(x, y + 23, w, 18), self.shorten(f"Day {game.day}, {game.campaign.title}", 12.5, w, False) if game.campaign else f"Chapter {game.chapter}, day {game.day}   Keys {len(game.keys)}/{rules.KEYS_NEEDED}", 12.5, SOFT)
         self.words(painter, QRectF(x, y + 41, w, 18), f"{game.bag['gold']} gold   Potions {game.bag['potions']}   Batteries {game.bag['batteries']}", 12.5, TEXT, bold=True)
         light = next((m.light for m in game.party if m.light), None)
         lamp = next((m for m in game.party if m.light and m.light["kind"] == m.lamp), None)
@@ -1153,7 +1184,7 @@ class QuestBoard(quest_bag.BagPage, QWidget):
             is_on = bool(self.fight and self.fight.now is member)
             self.plate(painter, box, QColor("#3a3f66") if box.contains(self.mouse) or is_on else QColor("#262a44"), GOLD if is_on else LINE, 8)
             self.at(painter, QPointF(x + 26, y + 29), 42)
-            art.draw_hero(painter, self.kind_of(member), 1.0, self.digit_colors if member.id == "digit" else None, species=member.species)
+            self.draw_member(painter, member, 1.0)
             painter.restore()
             inner = w - 62
             self.words(painter, QRectF(x + 54, y + 4, inner, 17), f"{member.name}  {member.class_name} {member.level}", 12.5, TEXT, bold=True)
@@ -1308,7 +1339,8 @@ class QuestBoard(quest_bag.BagPage, QWidget):
 
     def draw_card(self, painter, card):
         table = self.table()
-        wide = min(860 if card.get("what") == "species" else 560, table.width() - 40)
+        long = len(card["text"]) > 650 or len(card["options"]) > 5 # Some campaigns have a lot to say
+        wide = min(860 if card.get("what") == "species" or long else 560, table.width() - 40)
         beside = 60 if card.get("what") not in (None, "", "species") else 0 # Room for the picture
         tall_text = max(self.tall_of(card["text"], 15, wide - 60 - beside), beside * 0.6)
         tall = 74 + tall_text + 44 * len(card["options"]) + 12
@@ -1316,14 +1348,9 @@ class QuestBoard(quest_bag.BagPage, QWidget):
         self.plate(painter, box, QColor(30, 32, 54, 250), QColor(255, 210, 63, 120), 14)
         x = box.x() + 24
         if card.get("what") == "species": pass
-        elif card.get("what", "").startswith("foe "):
-            self.at(painter, QPointF(box.right() - 44, box.y() + 44), 56)
-            self.monsters.draw(painter, rules.make_foe("", card["what"][4:], 1, "card", True), self.clock)
-            painter.restore()
-        elif card.get("what") in self.STORY_PICTURES:
-            self.at(painter, QPointF(box.right() - 44, box.y() + 42), 60)
-            if card["what"] == "digit": art.draw_hero(painter, self.digit_kind, self.clock, self.digit_colors)
-            else: art.draw_thing(painter, card["what"], self.clock)
+        elif card.get("what", "").startswith(("foe ", "picture ", "figure ")) or card.get("what") in self.STORY_PICTURES:
+            self.at(painter, QPointF(box.right() - 44, box.y() + 43), 60)
+            self.draw_somebody(painter, card["what"], self.clock)
             painter.restore()
         elif card.get("what"):
             self.at(painter, QPointF(box.right() - 44, box.y() + 38), 48)
@@ -1361,7 +1388,7 @@ class QuestBoard(quest_bag.BagPage, QWidget):
         size = 13.5 * scale
         # Left: who, and the stats
         self.at(painter, QPointF(x + 34, top + 36), 64)
-        art.draw_hero(painter, self.kind_of(member), self.clock, self.digit_colors if member.id == "digit" else None, species=member.species)
+        self.draw_member(painter, member, self.clock)
         painter.restore()
         self.words(painter, QRectF(x + 78, top + 4, third - 78, 26), member.name, 20, GOLD, bold=True)
         self.words(painter, QRectF(x + 78, top + 30, third - 78, 20), f"{member.class_name}, level {member.level}", 14, TEXT)
@@ -1461,6 +1488,9 @@ class QuestBoard(quest_bag.BagPage, QWidget):
                 self.words(painter, QRectF(x, bottom, half - 8, tall + 2), text, 13, TEXT, wrap=True)
                 bottom += tall + 5
         x += half + 16
+        if game.campaign:
+            for number, name in enumerate(("Combos", "The world")): self.button(painter, QRectF(table.right() - 232 + number * 110, top - 10, 104, 28), name, lambda n=number: setattr(self, "shows_world", bool(n)), is_on=self.shows_world == bool(number), size=12.5)
+            if self.shows_world: return self.draw_world(painter, QRectF(x, top + 28, half - 8, table.bottom() - top - 38))
         known = game.totals.get("known_combos", {})
         self.heading(painter, x, top, half, f"Combos, {len(known)} of {len(rules.COMBOS)} found", 13.5)
         self.words(painter, QRectF(x, top + 26, half - 8, 38), "A skill leaves a trace on a monster. The next skill that fits sets it off, with 1d6 more damage if a friend left the trace.", 12.5, SOFT, wrap=True)
@@ -1470,6 +1500,25 @@ class QuestBoard(quest_bag.BagPage, QWidget):
             self.words(painter, QRectF(x, y, half * 0.3, row), combo.name if count else "???", 13, GOLD if count else QColor("#6d7488"), Qt.AlignmentFlag.AlignVCenter, bold=bool(count))
             hint = f"{combo.text} {combo.dice}, used {count}x" if count else f"Something on a {STATUSES[combo.trace].lower()} monster..."
             self.words(painter, QRectF(x + half * 0.3, y, half * 0.7 - 8, row), hint, 12, SOFT if count else QColor("#5a6074"), Qt.AlignmentFlag.AlignVCenter)
+
+    def draw_world(self, painter, area):
+        """What the user has learned about the world of a campaign: titles, and the text of one of them."""
+        told, y = self.game.told_lore(), area.y()
+        if not told: return self.words(painter, area, "Nothing yet. Talk to people and look around.", 13.5, SOFT)
+        self.lore_number = min(self.lore_number, len(told) - 1)
+        across, first = 3, self.lore_number // 12 * 12
+        wide = (area.width() + 6) / across - 6
+        for number, (title, _) in enumerate(told[first:first + 12]):
+            self.button(painter, QRectF(area.x() + number % across * (wide + 6), y + number // across * 34, wide, 29), self.shorten(title, 12, wide - 14), lambda n=first + number: setattr(self, "lore_number", n), is_on=first + number == self.lore_number, size=12)
+        y += (min(12, len(told) - first) + across - 1) // across * 34 + 6
+        if len(told) > 12:
+            self.button(painter, QRectF(area.x(), y, area.width(), 27), f"More ({first // 12 + 1} of {(len(told) - 1) // 12 + 1})", lambda: setattr(self, "lore_number", (first + 12) if first + 12 < len(told) else 0), size=12)
+            y += 34
+        title, text = told[self.lore_number]
+        self.words(painter, QRectF(area.x(), y, area.width(), 26), title, 17, GOLD, bold=True)
+        room, size = QRectF(area.x(), y + 28, area.width(), area.bottom() - y - 28), 14.0
+        while size > 9.5 and self.tall_of(text, size, area.width()) > room.height(): size -= 0.5
+        self.words(painter, room, text, size, TEXT, wrap=True)
 
     def sync_health(self, member):
         if member.id in self.seen: self.seen[member.id].health = member.health
@@ -1563,7 +1612,8 @@ class QuestBoard(quest_bag.BagPage, QWidget):
                 if pick["names"] else "No name is read, and no folder. Luck decides what each icon is, and the dungeons are made up.")
         self.words(painter, QRectF(middle - 330, y, 660, 40 * scale), told, 12.5 * scale, SOFT, Qt.AlignmentFlag.AlignHCenter, wrap=True)
         y += 46 * scale
-        self.button(painter, QRectF(middle - 170, y, 340, 48 * scale), "Start the adventure", lambda: self.wants_start.emit(pick["kind"], [score for score, _ in pick["rolls"]], pick["name"].strip() or "Hero", pick["names"]), color="#6a4bd6", size=17)
+        self.button(painter, QRectF(middle - 330, y, 322, 48 * scale), self.shorten(pick["title"], 15, 300), self.open_shelf, note="Click to pick or make a campaign", size=15, color="#2c4a5c")
+        self.button(painter, QRectF(middle + 8, y, 322, 48 * scale), "Start the adventure", lambda: self.wants_start.emit(pick["kind"], [score for score, _ in pick["rolls"]], pick["name"].strip() or "Hero", pick["names"]), color="#6a4bd6", size=17)
         self.button(painter, QRectF(table.right() - 142, tall - 52, 130, 40), "Esc Leave", self.leave)
         credit = f"{srd.CREDIT} {srd.CHANGES}"
         room = QRectF(table.x() + 12, tall - self.tall_of(credit, 9.5, table.width() - 180) - 6, table.width() - 180, 60)

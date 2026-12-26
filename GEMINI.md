@@ -9,6 +9,7 @@ A technical overview of Digit as the code stands today. For installation, see [R
 | `main.py` | Only starts Digit. Shortcuts and "start with Windows" point to it, so it stays there, and so does `digit.ico` |
 | `digit/` | All the code |
 | `assets/` | `sprites/`, `web/` (the page that draws the 3D character) and `web-src/` (the source of its `viewer.js`) |
+| `campaigns/` | Desktop Quest: an example campaign, and the guide for making one. Users' own are in `data/campaigns` |
 | `characters/` | 3D characters (`.vrm`) and their movements (`.vrma`). Users add their own here |
 | `models/` | Downloaded: `voice/`, `speech/`, `wake/` and `chess/`. On GitHub each holds only a readme that says what goes in |
 | `data/` | Everything that belongs to the user. Digit runs in this folder, so a plain name such as `"config.json"` lands here. On GitHub it holds only a readme |
@@ -83,6 +84,9 @@ All of these are in `digit/`.
 | `quest_chapter.py` | The rest of chapter 1: three dungeons with a choice each, the village, the last room and the endings. Only rules, no Qt |
 | `quest_gear.py` | The bag and the six slots of each hero: who can wear what, and what it changes. Only rules, no Qt |
 | `quest_bag.py` | The window of the bag, and the pictures of all items |
+| `quest_campaign.py` | Reads and checks campaigns that users wrote as text files. `python -B digit/quest_campaign.py <folder>` lists what is wrong in one |
+| `quest_teller.py` | Runs such a campaign: scenes, conditions, places, dungeons, shops and endings. Only rules, no Qt |
+| `quest_shelf.py` | The page where the user picks a campaign or starts their own |
 | `core.py` | Core 01, Digit's own brain: what it learned, and the small network that learns what the user enjoys |
 | `core_review.py` | Goes over the chats while Digit sleeps, and keeps what matters |
 | `core_chat.py` | "What do you know about me", "forget that", corrections and reactions |
@@ -612,6 +616,8 @@ A turn-based role-playing game on a grid over the desktop. No model takes part. 
 - **Story:** a scene is an entry in `quest_story.SCENES`: `title`, `text`, `who` (the picture) and `options`, each (label, next scene or `tale_...` method, what the choice is about, the answer). Texts can use `{hero}`, `{digit}`, `{tag}` and `{number}`. `game.tale` keeps where the story is (`at`) and all answers (`picked`). `goal()` gives the line in the panel and the tile for the arrow. A defeat changes how the story goes on, but never blocks it. After the opening, `tale["part"]` counts the cleared dungeons and `tale["told"]` the scenes that come only once. In the Recycle Bin (`is_solemn`) Digit makes no remarks, and nothing of the story touches the real Digit's mood. 01 to 04 were replaced; nobody in the story hurts themselves, and that must stay so.
 - **Gear:** found items go into `game.pack`. Only `Pack.change()` puts something into a slot, and what was there goes into the bag. `numbers()` lists what a hero is worth, and `changes()` compares it before and after, so the window never works out rules itself. In a fight only a weapon can be changed, as the action.
 - **Hidden things:** a trap or hidden door has `hidden` set until someone's Perception finds it (`look_out()`). Nothing hidden may be drawn or shown in a tip. The way to the boss never needs a hidden door.
+- **Campaigns:** a folder with `.toml` or `.json` files, in `campaigns/` (ours) or `data/campaigns/` (the user's, never touch them). `FIELDS` in `quest_campaign.py` is the one list of what a file can say; a new field goes there, into `quest_teller.py` and into `campaigns/README.md`. Files are only data: nothing in them is ever run, and pictures come only from the campaign's own folder. Every mistake becomes a sentence with the file and the entry, and a broken campaign can't be picked. The save holds the folder's name and what happened, never the texts, and the texts never go to a model, the diary or the online brain. `quest_rules.py` and `quest_teller.py` must not import `quest_campaign.py`.
+- **Following:** `follow()` keeps the party close, the nearest first, and `close_up()` brings everyone near before a fight.
 - **Dewdrop of Dawn:** the only thing that revives Digit's plant. `see_plant()` in `quest.py` tells the game whether it is needed (`game.wish`), `find_dew()` gives it for a boss with 20, 50 and then 100 percent. The count is in `totals`, so a new hero goes on counting.
 - **To add things:** classes and skills in `KINDS`, people, spells and items in `quest_srd.py`, monsters in `BEASTS`, what lives in which file in `FILES`, places in `kind_of_place()` and `visit()`. New looks need a color in `quest_art.LOOKS`.
 - **Saved:** `quest.json`, about two seconds after anything happens: position, monsters, the open card, a fight in the middle of a turn, dungeons that aren't finished (`unfinished`), the party, records and the log. A new field needs a default in `Game.load()`. Texts of the story are not in it.
@@ -630,6 +636,7 @@ All of these are in `data/`:
 | `chess_core/` | What Digit's own chess brain has learned |
 | `quest.json` | Desktop Quest: the party, the fight and dungeon that are going on, and all records |
 | `quest_heroes.json` | Desktop Quest: heroes who wait because a new game was started |
+| `campaigns/` | Desktop Quest: campaigns the user made or got from others |
 | `chess_game.json`, `chess_games.pgn` | The chess game that isn't over, and all finished ones |
 | `memory_db/` | Long-term memory of your chats |
 | `system_history.csv` | System stats, filled only when logging is on |

@@ -27,7 +27,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 PYTHON = "cpython-3.13-windows-x86_64-none"
 
-APP_FOLDERS = ["digit", "assets", "characters/animations", "characters/digit", "characters/tank"]
+APP_FOLDERS = ["digit", "assets", "campaigns", "characters/animations", "characters/digit", "characters/tank"]
 APP_FILES = ["main.py", "LICENSE", "README.md", "GEMINI.md", "requirements.txt", "digit.ico"]
 IGNORED = {"installer", "tools", "docs", "__pycache__", ".venv", ".git", ".gitignore", ".gitattributes"} # In Digit's folder, but not for users
 ADDED = {"models"} # From DOWNLOADS, not from Digit's folder

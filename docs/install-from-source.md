@@ -2,10 +2,10 @@
 
 [Back to the front page](../README.md)
 
-On Windows, the [installer](../README.md#%EF%B8%8F-installation) does all of this for you. These steps are for Linux, for changing the code, or for when you'd rather set it up yourself. On a Mac, Digit is untested and has no voice.
+On Windows, the [installer](../README.md#installation) does all of this for you. These steps are for Linux, for changing the code, or for when you'd rather set it up yourself. On a Mac, Digit is untested and has no voice.
 
 ## Prerequisites
-1.  **Python 3.10 to 3.13.** On Windows, avoid 3.14 for now: PyAudio has no ready-made package for it.
+1.  **Python 3.12 or 3.13.** On Windows, avoid 3.14 for now: PyAudio has no ready-made package for it.
 2.  **Ollama:** You need a recent [Ollama](https://ollama.com/) (0.40.25 or newer), installed and running. Then get Digit's AI model, one for both chatting and seeing (1.6 GB):
     ```bash
     ollama pull bonsai-2:4b

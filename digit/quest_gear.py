@@ -30,6 +30,7 @@ def tidy(gear):
 
 def why_not(member, item):
     """Why someone can't wear this, or an empty text."""
+    if item["slot"] == "story": return "Nobody can wear this. It belongs to the story"
     if not item["for"] or member.kind in item["for"]: return ""
     return f"Only for a {' or a '.join(rules.KINDS[kind].title.lower() for kind in item['for'])}"
 
@@ -117,7 +118,7 @@ class Pack:
     def is_at_shop(self): return bool(self.card and self.card["what"] == "shop")
 
     def sell(self, item):
-        if not self.is_at_shop or item not in self.pack: return []
+        if not self.is_at_shop or item not in self.pack or item["slot"] == "story": return []
         self.pack.remove(item)
         gold = item["price"] // 2
         self.bag["gold"] += gold
@@ -125,6 +126,7 @@ class Pack:
         return [{"kind": "log", "text": f"Sold {item['name']} for {gold} gold."}, *self.show_shop()]
 
     def throw_away(self, item):
+        if item["slot"] == "story": return [{"kind": "log", "text": "You might still need that."}]
         self.pack.remove(item)
         return [{"kind": "log", "text": f"You leave {item['name']} behind."}]
 

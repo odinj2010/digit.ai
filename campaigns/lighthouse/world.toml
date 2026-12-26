@@ -1,0 +1,16 @@
+# Lore: what the player can read in the journal (J, then "The world"). hidden = true: only once a scene has it as lore = "..."
+
+[lore.coast]
+title = "The coast"
+text = """
+Forty houses, one harbor, and rocks with names. The rocks were named after the ships.
+
+People here say good evening to the light. It isn't a rule. Somebody's grandmother did it, and nobody wanted to be the first to stop.
+"""
+
+[lore."the lens"]
+title = "The lens"
+hidden = true
+text = """
+It was made by a woman who had never seen the sea. She ground the glass for two years. When she was asked how far the light should reach, she said: "How far do they go?"
+"""

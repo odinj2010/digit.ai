@@ -87,6 +87,7 @@ class Chapter:
 
     def dream(self):
         """In the night at the inn, once the party has seen a little."""
+        if self.is_own: return self.own_night()
         if self.tale["at"] != "chapter" or not self.once("dream"): return []
         self.note("dream")
         return self.scene("dream")
@@ -95,6 +96,7 @@ class Chapter:
 
     def chapter_enter(self):
         """After walking into a dungeon."""
+        if self.is_own: return self.own_entered()
         if not self.is_told: return []
         dungeon = self.dungeon
         if dungeon.key == rules.LAIR:

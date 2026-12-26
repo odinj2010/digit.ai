@@ -1,0 +1,36 @@
+# Things to own. Without a slot, it's a thing for the story: it lies in the bag, and conditions can ask for it.
+
+[items."brass lens"]
+name = "Brass Lens"
+picture = "lens.png"
+about = "As big as a plate, and warm on one side"
+
+[items.coat]
+name = "Keeper's Coat"
+slot = "armor"                      # weapon, armor, off, head or trinket
+bonus = 1
+resists = "cold"
+price = 60
+about = "It smells of salt and lamp oil"
+
+[items.harpoon]
+name = "Harpoon"
+slot = "weapon"
+for = ["knight", "ranger", "rogue"]   # Without this line, everybody can use it
+bonus = 1
+extra_damage = "1d4"
+kind_of_damage = "piercing"
+price = 90
+
+[items.horn]
+name = "Fog Horn"
+slot = "trinket"
+raises = { CHA = 2 }
+price = 45
+
+[items.feather]
+name = "Heron's Feather"
+slot = "head"
+health = 3
+sees_in_the_dark = 2
+price = 50

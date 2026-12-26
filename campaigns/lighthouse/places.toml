@@ -1,0 +1,61 @@
+# Places on the map, and dungeons. The map is the player's own desktop: a place moves into a house, a dungeon into a folder.
+
+[places."net loft"]
+name = "The Net Loft"
+at = "house"                        # castle, lair, dungeon, house, inn, shop, chest, shrine, scroll, stage, trainer or gambler
+    # The first scene that fits is the one that comes
+    [[places."net loft".scenes]]
+    scene = "pell"
+    if = ["not knows about lens"]
+    [[places."net loft".scenes]]
+    scene = "pell shop"
+
+[shops.pell]
+name = "Pell's table"
+text = "\"Everything here was in the sea once. That's how you know it's good.\""
+sells = ["Keeper's Coat", "Harpoon", "Fog Horn"]
+
+# A dungeon that is drawn by hand. # is rock, . is floor, @ is where the party comes in, and the rest is explained below.
+# Letters that always work: B boss, m one of the monsters, c chest, p potion, b battery, t torch, $ gold, ^ trap, * light, z place to rest, + secret door
+[dungeons."tide cave"]
+name = "The Tide Cave"
+text = "A hole in the cliff, and wet sand in front of it. The footprints only go in."
+danger = 1                          # 1 to 20. Without it, a dungeon is as hard as the hero is strong
+look = "cave"                       # halls, cave, crypt, mine, temple, ember, dump or inn
+monsters = ["crab", "rat"]
+enter = "cave door"                 # The scene when the party comes in for the first time
+map = """
+########################
+#@...#####.....#####..c#
+#....#####..m..##......#
+#..*...........##..m...#
+#....####.....###......#
+###.#####.....####..####
+###.########.#####..####
+#......#####..........##
+#.m....####...*....^..##
+#..p...####....m......##
+#......####.......######
+#####.#####.......######
+####....#####..#########
+####.L..#####......W..##
+####.$..#######..o..o.##
+########################
+"""
+    [dungeons."tide cave".letters]
+    L = "item Brass Lens"
+    W = "person wick"
+    o = "thing barrel"
+
+# A dungeon that the game builds by itself, from a list of monsters and a boss.
+[dungeons.tower]
+name = "The Lighthouse"
+text = "It's taller than it looks from the harbor. The door is warm."
+if = ["has brass lens"]             # Nobody gets in before this is true
+locked = "You could climb up there now. But without the lens, all you could do is stand in the dark and feel sorry. It has to be somewhere."
+look = "temple"
+monsters = ["dust moth", "dust moth", "armor"]     # Twice in the list is twice as often
+boss = "moth"
+enter = "tower door"
+cleared = "moth beaten"             # The scene after the boss is beaten
+reward = ["40 gold"]

@@ -1,0 +1,40 @@
+# This is a small, finished campaign for Desktop Quest. Copy it, then change whatever you like.
+# Lines that start with # are notes for you. The game doesn't read them.
+# All .toml files in this folder belong together, so you can split them up any way you want.
+# The guide is README.md, one folder up from the example.
+
+[campaign]
+title = "The Lighthouse That Went Out"
+author = "Digit's makers"
+about = "The light on the coast has been dark for three nights. Somebody up there doesn't want visitors. A short story with one hard choice, for heroes of level 1 to 3."
+start = "letter"                    # The first scene, from story.toml
+give = ["20 gold", "1 torch"]       # What the party starts with, besides the usual things
+inn = "It smells of fish soup in here. Everybody looks out of the window, to where the light should be."
+rumors = [
+    "Three nights without the light. My cat won't go outside.",
+    "Moths like warm things. Everybody knows that. Nobody asks why.",
+    "Old Pell in the net loft has seen everything. Twice.",
+    "There's a heron around that is smarter than the mayor.",
+]
+usual_dungeons = true               # Other folders on the desktop are still dungeons, to get stronger
+
+# What the usual places are called in this story
+[names]
+castle = "Harbor Hall"
+inn = "The Wet Boot"
+shop = "Rope, Rum & Radishes"
+
+# What to do now. The game shows the first goal whose conditions are true, and an arrow points at the place.
+[[goals]]
+text = "Climb the lighthouse. You have the lens."
+at = "tower"
+if = ["has brass lens"]
+
+[[goals]]
+text = "Look for the brass lens in the tide cave."
+at = "tide cave"
+if = ["knows about lens"]
+
+[[goals]]
+text = "Ask Old Pell about the lighthouse."
+at = "net loft"
